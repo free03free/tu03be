@@ -1,0 +1,63 @@
+YTBG Secure v2.0
+================
+
+Security hardening applied:
+- HTTPS only; cleartext traffic disabled.
+- WebView file/content access disabled.
+- JavaScript remains enabled only because the YouTube IFrame player requires it.
+- WebView debugging explicitly disabled.
+- WebView pop-up windows and downloads disabled.
+- SSL errors are always cancelled; no certificate bypass.
+- Main-frame navigation restricted to trusted YouTube/Google media domains.
+- HTTPS subresources are restricted to an explicit YouTube/Google allowlist.
+- Mixed content disabled.
+- Geolocation disabled.
+- Safe Browsing enabled.
+- Third-party cookies disabled while first-party cookies remain available for YouTube.
+- Backup/data extraction disabled.
+- Player service is not exported.
+- No root/su, Runtime.exec, ProcessBuilder, dynamic Dex loading, or external SDK dependencies.
+- JitPack repository removed to reduce dependency supply-chain exposure.
+- Gradle wrapper launcher quoting fixed so ./gradlew works normally.
+- applicationId/package kept unchanged so v2 can update v1.
+
+Background playback:
+- Foreground mediaPlayback service retained.
+- Partial WakeLock/Wi-Fi lock retained while playback is active.
+- YouTube IFrame API retained.
+
+Build:
+./gradlew :app:assembleDebug
+
+Expected APK:
+app/build/outputs/apk/debug/app-debug.apk
+
+Note:
+The project was statically checked here. A final Gradle APK build could not be completed in this environment because external DNS/network access to services.gradle.org is unavailable.
+
+v2.8 - BrowserActivity: WebView لموقع m.youtube.com فقط. التنقل الرئيسي مقيّد بنفس قائمة النطاقات، بلا JavaScript bridge، SSL مرفوض عند الخطأ، لا ملفات/محتوى، النوافذ المنبثقة والتنزيلات معطّلة، الكوكيز الخارجية معطّلة. لا مكتبات جديدة ولا أذونات جديدة.
+
+v3.0 - المكتبة (LibraryActivity): طلبات HTTPS مباشرة إلى https://www.youtube.com/feeds/videos.xml فقط، بمهلة 8 ثوانٍ، وتحليل XML عبر XmlPullParser. المعرّفات تُتحقق (UC + 22 حرفًا / 11 حرفًا للفيديو). الاشتراكات والسجل محليان في SharedPreferences ولا يغادران الجهاز. لا تسجيل دخول ولا كوكيز حساب.
+v3.1 - LibraryActivity يرسل HEAD إلى https://www.youtube.com/shorts/ID للتمييز بين Shorts والفيديوهات العادية، وتُخزَّن النتيجة محليًا.
+
+v3.2 - تسجيل الدخول لاشتراك حقيقي: BrowserActivity فقط يسمح بالتنقل إلى accounts.google.com / accounts.youtube.com / myaccount.google.com، والكوكيز الخارجية مفعّلة فيه، ويُزال "; wv" من وكيل المستخدم. مشغّل الخلفية (PlayerService) لم يتغيّر.
+
+v3.3 - تصفح الفيديوهات بالسحب في وضع التوسيع: اتجاه عربي (يمين = التالي، قابل للعكس من الإعدادات)، تنقّل دائري بلا حدود (عكس السحب من الأول يذهب للأخير)، وتحميل تلقائي لمقترحات إضافية بتمرير الصفحة عند الاقتراب من النهاية. لا أذونات ولا مكتبات جديدة.
+
+v3.4 - بطاقات التصفح: زر «إلغاء» واضح (سفلي) وزر ✕ في الزاوية العليا، كلاهما يغلق البطاقات ويكمل الفيديو.
+
+v3.5 - تحميل بطاقات جديدة بلا تكرار: طلبات same-origin إلى /youtubei/v1/next من داخل صفحة m.youtube.com نفسها (متابعة المقترحات ثم مقترحات آخر فيديو)، مع إزالة التكرار. لا أذونات ولا مكتبات جديدة.
+
+v3.6 - بعد «تشغيل» من البطاقات: لا خروج/دخول لملء شاشة الصفحة ولا نقرات تلقائية. يُنقل WebView نفسه إلى طبقة ملء الشاشة ويُكبَّر المشغّل بـCSS (ملء شاشة محلي)، ويبقى السحب والتصفح يعملان بلا انقطاع. زر الرجوع يخرج ويعيد الصفحة.
+
+v3.7 - ملء الشاشة العادي (زر التوسيع): بدل تكبير عنصر الفيديو داخل حاوية مقصوصة، تُكبَّر حاوية المشغّل نفسها لتغطي الشاشة مع object-fit:cover (يزيل الأشرطة السوداء). وكيل المستخدم بلا wv يُستخدم في صفحات تسجيل دخول جوجل فقط ويعود الوكيل الأصلي في يوتيوب.
+
+v3.8 - خيار ملء الشاشة بلا أشرطة سوداء (fs_fill) معطّل افتراضيًا.
+
+v3.9 - ملء الشاشة المحلي: الفيديو نفسه يُثبَّت بحجم الشاشة (إصلاح الشاشة السوداء مع الصوت)، والتنقل بين البطاقات عبر location.replace فلا يتراكم سجل الرجوع.
+
+v4.0 - مصدر سحب جديد «من اشتراكاتي (عشوائي)»: يجلب فيديوهات القنوات المحلية (RSS ثم تصفح أقدم عبر واجهة يوتيوب)، يختار عشوائيًا، ويحفظ المعروض بشكل دائم (seen_sub) فلا يتكرر حتى بعد الخروج والدخول. زر مسح القائمة في الإعدادات.
+
+v4.1 - زر «⇄ المصدر» ضمن بطاقات التصفح لتغيير المصدر (سجل/مقترحات/اشتراكاتي عشوائي) فورًا دون مغادرة ملء الشاشة.
+
+v4.2 - فك كتم الصوت تلقائيًا عند تشغيل البطاقة في ملء الشاشة المحلي (أول ~10 ثوانٍ من كل صفحة).

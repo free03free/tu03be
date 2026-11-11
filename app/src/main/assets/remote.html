@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="referrer" content="no-referrer">
+<title>ريموت ytbg</title>
+<style>
+:root{--bg:#10131a;--card:#1b2030;--fg:#eef1f7;--sub:#9aa3b8;--ac:#ff4757;--ok:#2ecc71}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;padding:14px;max-width:460px;margin-inline:auto}
+h1{font-size:19px;margin:6px 0 12px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+input{width:100%;padding:13px;border-radius:12px;border:1px solid #39425c;background:#0f1320;color:var(--fg);font-size:18px;letter-spacing:3px;text-align:center;direction:ltr}
+button{border:0;border-radius:14px;background:#2a3250;color:var(--fg);font-size:20px;padding:14px 0;min-height:54px;touch-action:manipulation}
+button:active{background:#3b4670}
+.go{width:100%;margin-top:10px;background:var(--ac);font-size:17px}
+.grid{display:grid;gap:8px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+.ok{background:var(--ac);font-weight:700}
+#st{margin-top:10px;font-size:14px;color:var(--sub);min-height:20px}
+#st.err{color:#ff7675}#st.good{color:var(--ok)}
+.hide{display:none}
+small{color:var(--sub);display:block;margin-top:8px;line-height:1.6}
+</style>
+</head>
+<body>
+<h1>📺 ريموت ytbg</h1>
+
+<div class="card" id="pair">
+  <div>اكتب رمز الاقتران الظاهر على شاشة التلفاز:</div>
+  <input id="code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX">
+  <button class="go" id="conn">اتصال</button>
+  <div id="st"></div>
+  <small>الرمز لا يُرسَل عبر الشبكة؛ يُستعمل لتوقيع كل أمر. الاتصال غير مشفّر (HTTP) فاستعمله على شبكة منزلك الموثوقة فقط.</small>
+</div>
+
+<div id="rc" class="hide">
+  <div class="card grid g3">
+    <span></span><button data-c="up" data-r="1">▲</button><span></span>
+    <button data-c="left" data-r="1">◀</button><button class="ok" data-c="ok">OK</button><button data-c="right" data-r="1">▶</button>
+    <span></span><button data-c="down" data-r="1">▼</button><span></span>
+  </div>
+  <div class="card grid g2">
+    <button data-c="back">↩ رجوع</button><button data-c="home">🏠 الرئيسية</button>
+  </div>
+  <div class="card grid g4">
+    <button data-c="prev">⏮</button><button data-c="rew">⏪</button><button data-c="play">⏯</button><button data-c="fwd">⏩</button>
+    <button data-c="next">⏭</button><button data-c="voldown" data-r="1">🔉</button><button data-c="volup" data-r="1">🔊</button><button data-c="speedup">⚡+</button>
+    <button data-c="like">👍</button><button data-c="dislike">👎</button><button data-c="speeddown">🐢−</button><span></span>
+  </div>
+  <div class="card">
+    <input id="txt" maxlength="100" style="letter-spacing:0;font-size:16px;direction:rtl" placeholder="اكتب نصًا للبحث…" autocomplete="off">
+    <div class="grid g2" style="margin-top:8px">
+      <button id="sendtxt">إرسال النص</button><button id="enter">⏎ Enter</button>
+    </div>
+    <small>اضغط على حقل البحث بالأسهم وOK أولًا، ثم أرسل النص.</small>
+  </div>
+  <div id="st2" style="text-align:center;font-size:13px;color:var(--sub)"></div>
+</div>
+
+<script>
+/*CRYPTO*/
+var K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256(m){
+  var l=m.length,nb=(l+9+63)>>6,buf=new Uint8Array(nb*64);
+  buf.set(m);buf[l]=0x80;
+  var dv=new DataView(buf.buffer);
+  dv.setUint32(buf.length-8,Math.floor(l/0x20000000));
+  dv.setUint32(buf.length-4,(l<<3)>>>0);
+  var h=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]),w=new Uint32Array(64),i;
+  for(var o=0;o<buf.length;o+=64){
+    for(i=0;i<16;i++)w[i]=dv.getUint32(o+i*4);
+    for(i=16;i<64;i++){
+      var a=w[i-15],b=w[i-2];
+      var s0=((a>>>7)|(a<<25))^((a>>>18)|(a<<14))^(a>>>3);
+      var s1=((b>>>17)|(b<<15))^((b>>>19)|(b<<13))^(b>>>10);
+      w[i]=(w[i-16]+s0+w[i-7]+s1)|0;
+    }
+    var A=h[0],B=h[1],C=h[2],D=h[3],E=h[4],F=h[5],G=h[6],H=h[7];
+    for(i=0;i<64;i++){
+      var S1=((E>>>6)|(E<<26))^((E>>>11)|(E<<21))^((E>>>25)|(E<<7));
+      var ch=(E&F)^(~E&G);
+      var t1=(H+S1+ch+K[i]+w[i])|0;
+      var S0=((A>>>2)|(A<<30))^((A>>>13)|(A<<19))^((A>>>22)|(A<<10));
+      var mj=(A&B)^(A&C)^(B&C);
+      var t2=(S0+mj)|0;
+      H=G;G=F;F=E;E=(D+t1)|0;D=C;C=B;B=A;A=(t1+t2)|0;
+    }
+    h[0]=(h[0]+A)|0;h[1]=(h[1]+B)|0;h[2]=(h[2]+C)|0;h[3]=(h[3]+D)|0;
+    h[4]=(h[4]+E)|0;h[5]=(h[5]+F)|0;h[6]=(h[6]+G)|0;h[7]=(h[7]+H)|0;
+  }
+  var out=new Uint8Array(32),odv=new DataView(out.buffer);
+  for(i=0;i<8;i++)odv.setUint32(i*4,h[i]);
+  return out;
+}
+function hmac(key,msg){
+  var bs=64,i;
+  if(key.length>bs)key=sha256(key);
+  var k=new Uint8Array(bs);k.set(key);
+  var ip=new Uint8Array(bs+msg.length),op=new Uint8Array(bs+32);
+  for(i=0;i<bs;i++){ip[i]=k[i]^0x36;op[i]=k[i]^0x5c;}
+  ip.set(msg,bs);op.set(sha256(ip),bs);
+  return sha256(op);
+}
+function enc(s){return new TextEncoder().encode(s);}
+function hex(u){var s='';for(var i=0;i<u.length;i++)s+=(u[i]<16?'0':'')+u[i].toString(16);return s;}
+var ITER=20000;
+function derive(secret){
+  var sb=enc(secret),k=sha256(enc('ytbg1|'+secret)),m=new Uint8Array(32+sb.length);
+  m.set(sb,32);
+  for(var i=0;i<ITER;i++){m.set(k,0);k=sha256(m);}
+  return k;
+}
+/*END*/
+
+var key=null,nonce='',seq=0;
+function $(i){return document.getElementById(i);}
+function say(t,c){var s=$('st');s.textContent=t;s.className=c||'';}
+function send(c,t,retry){
+  t=t||'';seq++;
+  var msg=nonce+'|'+seq+'|'+c+'|'+t;
+  var body=JSON.stringify({n:nonce,s:seq,c:c,t:t,m:hex(hmac(key,enc(msg)))});
+  return fetch('/cmd',{method:'POST',headers:{'Content-Type':'text/plain'},cache:'no-store',body:body})
+    .then(function(r){
+      if(r.status===409&&!retry){
+        return fetch('/hello',{cache:'no-store'}).then(function(x){return x.json();}).then(function(j){seq=j.l;return send(c,t,true);});
+      }
+      return r.status;
+    }).catch(function(){return 0;});
+}
+function fail(st){
+  if(st===401){key=null;$('rc').className='hide';$('pair').className='card';say('الرمز غير صحيح','err');}
+  else if(st===429){say('الريموت مقفل مؤقتًا بعد محاولات خاطئة، انتظر 5 دقائق','err');}
+  else if(st===403||st===410){key=null;$('rc').className='hide';$('pair').className='card';say('انتهت الجلسة، شغّل الريموت من جديد على التلفاز','err');}
+  else $('st2').textContent='انقطع الاتصال';
+}
+$('conn').onclick=function(){
+  var code=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length!==10){say('الرمز 10 أحرف','err');return;}
+  say('جارٍ التحقق…');
+  setTimeout(function(){
+    key=derive(code);
+    fetch('/hello',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+      nonce=j.n;seq=j.l;
+      return send('ping');
+    }).then(function(st){
+      if(st===200){$('code').value='';say('تم الاتصال','good');$('pair').className='hide';$('rc').className='';}
+      else fail(st);
+    }).catch(function(){say('تعذّر الوصول إلى التلفاز','err');});
+  },30);
+};
+function fire(c,t){
+  if(!key)return;
+  send(c,t).then(function(st){
+    if(st===200){$('st2').textContent='';if(navigator.vibrate)navigator.vibrate(15);}
+    else fail(st);
+  });
+}
+var timer=null,rep=null;
+function stop(){clearTimeout(timer);clearInterval(rep);}
+Array.prototype.forEach.call(document.querySelectorAll('[data-c]'),function(b){
+  var c=b.getAttribute('data-c'),r=b.getAttribute('data-r')==='1';
+  b.addEventListener('pointerdown',function(e){
+    e.preventDefault();stop();fire(c);
+    if(r){timer=setTimeout(function(){rep=setInterval(function(){fire(c);},170);},450);}
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(function(ev){b.addEventListener(ev,stop);});
+});
+$('sendtxt').onclick=function(){var v=$('txt').value;if(v){fire('text',v);$('txt').value='';}};
+$('enter').onclick=function(){fire('enter');};
+</script>
+</body>
+</html>

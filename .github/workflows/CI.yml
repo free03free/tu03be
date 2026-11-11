@@ -1,0 +1,119 @@
+name: Build signed APK and publish release
+
+# كل دفع إلى master/main يبني APK موقّعًا وينشر إصدارًا (Release) فيه الـAPK وupdate.json،
+# وهو الملف الذي يقرؤه زر «تحديث التطبيق» داخل التطبيق:
+#   https://github.com/<owner>/<repo>/releases/latest/download/update.json
+on:
+  push:
+    branches: [ "master", "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare signing key
+        env:
+          SIGN_B64: ${{ secrets.SIGNING_KEY || secrets.SIGNINGKEY }}
+          SIGN_STOREPW: ${{ secrets.KEY_STORE_PASSWORD || secrets.KEYSTOREPASSWORD }}
+          SIGN_ALIAS: ${{ secrets.ALIAS }}
+        run: |
+          set -e
+          missing=""
+          [ -n "$SIGN_B64" ]     || missing="$missing SIGNING_KEY"
+          [ -n "$SIGN_STOREPW" ] || missing="$missing KEY_STORE_PASSWORD"
+          [ -n "$SIGN_ALIAS" ]   || missing="$missing ALIAS"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (Settings > Secrets and variables > Actions). The same key must sign every release or Android refuses the update."
+            exit 1
+          fi
+          echo "$SIGN_B64" | base64 -d > "$RUNNER_TEMP/key.jks"
+          test -s "$RUNNER_TEMP/key.jks" || { echo "::error::SIGNING_KEY is not valid base64"; exit 1; }
+
+      # versionCode يجب أن يزيد في كل بناء وإلا يرفض التطبيق/أندرويد التحديث.
+      - name: Set version
+        id: ver
+        run: |
+          RUN=${{ github.run_number }}
+          CODE=$((100 + RUN))
+          sed -i -E "s/versionCode [0-9]+/versionCode $CODE/" app/build.gradle
+          sed -i -E "s/versionName \"([^\"]*)\"/versionName \"\1.$RUN\"/" app/build.gradle
+          NAME=$(grep -m1 'versionName' app/build.gradle | awk -F'"' '{print $2}')
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "versionCode=$CODE versionName=$NAME"
+
+      - name: Build release APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:assembleRelease
+          ls -l app/build/outputs/apk/release/ || true
+
+      - name: Sign, align and verify
+        env:
+          SIGN_STOREPW: ${{ secrets.KEY_STORE_PASSWORD || secrets.KEYSTOREPASSWORD }}
+          SIGN_KEYPW: ${{ secrets.KEY_PASSWORD || secrets.KEYPASSWORD }}
+          SIGN_ALIAS: ${{ secrets.ALIAS }}
+        run: |
+          set -e
+          [ -n "$SIGN_KEYPW" ] || SIGN_KEYPW="$SIGN_STOREPW"
+          export SIGN_KEYPW
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          SRC=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          [ -n "$SRC" ] || { echo "::error::No APK was produced"; exit 1; }
+          "$BT/zipalign" -p -f 4 "$SRC" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/key.jks" --ks-key-alias "$SIGN_ALIAS" \
+            --ks-pass env:SIGN_STOREPW --key-pass env:SIGN_KEYPW \
+            --out "$RUNNER_TEMP/ytbg.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/ytbg.apk" | tee "$RUNNER_TEMP/verify.txt"
+          INFO=$("$BT/aapt2" dump badging "$RUNNER_TEMP/ytbg.apk" 2>/dev/null | sed -n "s/^package: name='\([^']*\)' versionCode='\([^']*\)'.*/\1 \2/p" | head -1)
+          echo "package/versionCode: $INFO"
+          [ "${INFO% *}" = "com.example.ytbg" ] || { echo "::error::Unexpected package: $INFO"; exit 1; }
+          [ "${INFO#* }" = "${{ steps.ver.outputs.code }}" ] || { echo "::error::versionCode mismatch: $INFO"; exit 1; }
+          mkdir -p dist
+          cp "$RUNNER_TEMP/ytbg.apk" "dist/ytbg-${{ steps.ver.outputs.name }}.apk"
+          {
+            echo "### Signed APK"
+            echo "- package/versionCode: \`$INFO\`"
+            grep -m1 'certificate SHA-256 digest' "$RUNNER_TEMP/verify.txt" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish GitHub Release (APK + update.json)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="build-${{ github.run_number }}"
+          APK=$(ls dist/*.apk | head -n 1)
+          APK_NAME=$(basename "$APK")
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          BASE="https://github.com/${{ github.repository }}/releases/download/$TAG"
+          jq -n \
+            --arg version "${{ steps.ver.outputs.name }}" \
+            --argjson code ${{ steps.ver.outputs.code }} \
+            --arg change "$(git log -1 --pretty=%s)" \
+            --arg apk "$BASE/$APK_NAME" \
+            --arg sha "$SHA" \
+            --arg appId "com.example.ytbg" \
+            '{version: $version, versionCode: $code, changes: [$change], apk: $apk, sha256: $sha, appId: $appId}' > dist/update.json
+          cat dist/update.json
+          gh release create "$TAG" "$APK" dist/update.json \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "${{ steps.ver.outputs.name }}" \
+            --notes "$(git log -1 --pretty=%B)" \
+            --latest

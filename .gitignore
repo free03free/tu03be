@@ -1,0 +1,15 @@
+# build output and local files
+build/
+.gradle/
+.idea/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# signing secrets must never be committed
+*.jks
+*.keystore
+keystore.properties
+dist/

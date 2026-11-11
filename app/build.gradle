@@ -1,0 +1,100 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.example.ytbg'
+    compileSdk 36
+    buildToolsVersion "35.0.0"
+
+    defaultConfig {
+        applicationId "com.example.ytbg"
+        // يعمل من أندرويد 7 (API 24) حتى أندرويد 17 (API 37).
+        // targetSdk 36 مقصود: رفعه إلى 35+ يفرض واجهة حافة-إلى-حافة، ورفعه إلى 36+ يعطّل onBackPressed.
+        minSdk 24
+        targetSdk 36
+        versionCode 37
+        versionName "7.0"
+
+        // معماريات الأجهزة الحقيقية فقط (يحذف armeabi وmips القديمة ويصغّر الـ APK)
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // تُستخرج مكتبات .so عند التثبيت بدل تحميلها من داخل الـ APK:
+            // أنسب لأندرويد 7 وللأجهزة ذات صفحات 16KB (أندرويد 15+) مع مكتبات Vosk القديمة
+            useLegacyPackaging = true
+        }
+    }
+
+    buildTypes {
+        debug {
+            // حتى لو بناه المنشئ بوضع debug يبقى غير قابل للتصحيح عن بُعد
+            debuggable false
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            debuggable false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    // لا تضع كتلة بيانات التبعيات المشفّرة داخل الـ APK (تحتوي بيانات لا يستفيد منها أحد خارج Play)
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    // النموذج الصوتي المضمَّن ملف zip كبير: لا يُضغط ثانية (أسرع في القراءة)
+    androidResources {
+        noCompress 'zip'
+    }
+
+    sourceSets {
+        main {
+            assets.srcDir "$buildDir/generated/voskAssets"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    // للتحكم الصوتي دون إنترنت (الاستثناء الوحيد من «بلا مكتبات خارجية»)
+    implementation 'net.java.dev.jna:jna:5.13.0@aar'
+    implementation 'com.alphacephei:vosk-android:0.3.47'
+    // لحقن سكربت عزل الكلام داخل إطار مشغّل يوتيوب في الخلفية
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
+
+// ينزّل نموذج Vosk العربي تلقائيًا أثناء البناء ويضمّنه في التطبيق (assets/vosk-model.zip).
+// لتغيير النموذج ضع في gradle.properties:  voskModelUrl=https://.../model.zip
+// إن فشل التنزيل لا يفشل البناء، وتظهر تحذيرة، ويمكن وضع النموذج يدويًا.
+def voskUrl = project.findProperty('voskModelUrl') ?: 'https://alphacephei.com/vosk/models/vosk-model-small-ar-tn-0.1-linto.zip'
+tasks.register('fetchVoskModel') {
+    def outFile = file("$buildDir/generated/voskAssets/vosk-model.zip")
+    outputs.file(outFile)
+    doLast {
+        if (outFile.exists() && outFile.length() > 1000000) return
+        outFile.parentFile.mkdirs()
+        try {
+            def conn = new URL(voskUrl).openConnection()
+            conn.connectTimeout = 30000
+            conn.readTimeout = 120000
+            outFile.withOutputStream { os -> conn.inputStream.withStream { os << it } }
+            if (outFile.length() < 1000000) throw new IOException("الملف المنزَّل صغير جدًا")
+        } catch (Exception e) {
+            outFile.delete()
+            logger.warn("تحذير: تعذر تنزيل نموذج الصوت (" + e.message + "). سيُبنى التطبيق بدونه.")
+        }
+    }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'fetchVoskModel' }

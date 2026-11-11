@@ -1,0 +1,33 @@
+YT Background Secure v2 - Security Hardening
+
+Version: 2.0 (versionCode 3)
+Package: com.example.ytbg
+
+Security changes:
+- Removed unused JitPack repository from dependency resolution.
+- Kept dependencies empty: no third-party runtime libraries.
+- WebView debugging explicitly disabled.
+- WebView file/content access remains disabled.
+- Mixed HTTP content remains blocked.
+- Cleartext traffic remains disabled at application and network-security level.
+- SSL certificate errors are rejected; no proceed/ignore fallback.
+- Main-frame navigation is restricted to YouTube/Google-related HTTPS hosts.
+- HTTPS subresource interception is restricted to required YouTube/Google/CDN host families.
+- Non-HTTPS network resource schemes are blocked (except local data/about/blob needed internally).
+- WebView pop-up windows are disabled.
+- WebView permission requests are denied.
+- WebView geolocation prompts are denied.
+- WebView downloads are disabled.
+- Third-party cookies are disabled.
+- Zoom controls are disabled.
+- YouTube video IDs are strictly validated (11 characters).
+- Start/seek times are bounded to prevent malformed values.
+- Shared URLs are accepted only as HTTPS URLs and then validated again as YouTube URLs.
+- Backup/data extraction exclusions remain enabled for app data.
+- PlayerService remains non-exported.
+- Foreground media playback service, WakeLock and WifiLock are retained to preserve background playback.
+
+Important:
+This project intentionally keeps JavaScript enabled because the YouTube IFrame Player API requires it.
+The app does not add a JavaScript-to-Android interface; player state is polled from the fixed local player page.
+YouTube/Google network behavior is external to this application and cannot be guaranteed by the source code.
