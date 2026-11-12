@@ -434,7 +434,8 @@ public class PlayerService extends Service {
                 String vid = parseVideoId(url);
                 String lst = parseListId(url);
                 if (vid != null || lst != null) {
-                    startWeb(vid, lst, start);
+                    // تشغيل سريع: إن كان المشغّل جاهزًا نبدّل الفيديو داخله دون إعادة بناء الـWebView
+                    if (!(vid != null && lst == null && fastSwitch(vid, start))) startWeb(vid, lst, start);
                 } else {
                     Toast.makeText(this, "الرابط ليس رابط يوتيوب https صالحًا", Toast.LENGTH_LONG).show();
                     shutdown();
@@ -1222,9 +1223,46 @@ public class PlayerService extends Service {
         }
     }
 
+    /** هل أنهى مشغّل اليوتيوب الحالي تحميله (يُحدَّث من استطلاع الحالة). */
+    private boolean playerReady = false;
+
+    /**
+     * تبديل سريع إلى فيديو مفرد: يستعمل المشغّل الحالي (loadVideoById) بدل إنشاء WebView جديد
+     * وتحميل iframe_api من جديد، فيبدأ الفيديو الجديد في أقل من ثانية والنافذة المصغّرة باقية.
+     */
+    private boolean fastSwitch(String id, int start) {
+        if (web == null || !playerReady || !ID11.matcher(id).matches()) return false;
+        savePos();
+        stopAfter = false;
+        int st = start;
+        if (st < 0) {
+            st = resumeFor(id);
+            if (st > 0) Toast.makeText(this, "استئناف من " + fmt(st * 1000), Toast.LENGTH_SHORT).show();
+        }
+        st = Math.max(0, st);
+        curId = id;
+        loggedId = null;
+        curList = null;
+        listMode = false;
+        plIndex = -1;
+        plCount = 0;
+        errStreak = 0;
+        saveTick = 0;
+        pos = st * 1000;
+        dur = 0;
+        lastError = 0;
+        speedDone = false;
+        js("(function(){try{player.setLoop(false);}catch(x){}lastError=0;"
+                + "player.loadVideoById({videoId:'" + id + "',startSeconds:" + st + "});})()");
+        refresh();
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("mini", false)) showMini();
+        return true;
+    }
+
     private void startWeb(String id, String list, int start) {
         savePos();
         destroyWeb();
+        playerReady = false;
         stopAfter = false;
         int st = start;
         if (st < 0) {
@@ -1381,6 +1419,7 @@ public class PlayerService extends Service {
                 refresh();
                 return;
             }
+            playerReady = true;
             int s = intField(x, "s");
             int e = intField(x, "e");
             double c = doubleField(x, "c");

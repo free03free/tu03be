@@ -1848,6 +1848,17 @@ public class MainActivity extends Activity {
                 + "انقر عليها للتشغيل/الإيقاف، اضغط مطولًا لإخفاء الفيديو مع بقاء الصوت، \n"
                 + "ولإظهاره مجددًا استخدم زر «إظهار الفيديو» في إشعار التشغيل، و\u2715 لإغلاق النافذة.", 12, cSub, false), lp(WC, WC, 8));
 
+        addSwitch(secMini, "تشغيل أي فيديو أختاره مباشرة في النافذة المصغّرة (تشغيل سريع بدل فتح صفحة الفيديو)",
+                prefs.getBoolean("mini_direct", false), (cb, on) -> {
+                    prefs.edit().putBoolean("mini_direct", on).apply();
+                    if (on && !Settings.canDrawOverlays(this)) {
+                        toast("فعّل «السماح بالظهور فوق التطبيقات» ثم ارجع ليعمل التشغيل المباشر");
+                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + getPackageName())));
+                    }
+                });
+        secMini.addView(text("عند التفعيل: النقر على أي فيديو في يوتيوب داخل التطبيق يشغّله فورًا في النافذة المصغّرة وتبقى أنت في الصفحة نفسها. "
+                + "إن كانت النافذة تعمل أصلًا يتبدّل الفيديو داخلها بلا إعادة تحميل (أسرع)، وأول فيديو فقط يحتاج لحظة لتجهيز المشغّل.", 12, cSub, false), lp(WC, WC, 6));
         addSwitch(secMini, "إظهار فقاعة صغيرة بعد إخفاء الفيديو (للإظهار بضغطة مطولة)",
                 prefs.getBoolean("bubble", false),
                 (cb, on) -> prefs.edit().putBoolean("bubble", on).apply());

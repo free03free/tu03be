@@ -1595,6 +1595,43 @@ public class BrowserActivity extends Activity {
         if (web != null) web.evaluateJavascript(NOCC_JS.replace("%ON%", noAutoCc() ? "true" : "false"), null);
     }
 
+    /**
+     * «تشغيل مباشر في النافذة المصغّرة»: النقر على أي فيديو لا يفتح صفحته بل يُرسَل للنافذة المصغّرة فورًا.
+     * التواصل بلا جسر جافا: السكربت يوجّه الصفحة إلى ytbgplay://play/<ID> فيلتقطه shouldOverrideUrlLoading ويُلغي التنقل.
+     */
+    private static final String DIRECT_JS =
+            "(function(on){var w=window;w.__ytbgDirect=on;if(w.__ytbgDInit)return;w.__ytbgDInit=1;"
+            + "document.addEventListener('click',function(e){if(!w.__ytbgDirect||!e.isTrusted)return;"
+            + "var t=e.target;if(!t||!t.closest)return;var a=t.closest('a[href]');if(!a)return;"
+            + "var h=a.getAttribute('href')||'';"
+            + "var m=h.match(/^(?:https?:\\/\\/(?:m\\.|www\\.)?youtube\\.com)?\\/watch\\?(?:[^#]*&)?v=([A-Za-z0-9_-]{11})/);"
+            + "if(!m)return;var l=h.match(/[?&]list=([A-Za-z0-9_-]{10,64})/);"
+            + "e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();"
+            + "location.href='ytbgplay://play/'+m[1]+(l?'?list='+l[1]:'');},true);})(%ON%);";
+
+    private boolean directOn() {
+        return getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getBoolean("mini_direct", false)
+                && android.provider.Settings.canDrawOverlays(this);
+    }
+
+    private void applyDirect() {
+        if (web != null) web.evaluateJavascript(DIRECT_JS.replace("%ON%", directOn() ? "true" : "false"), null);
+    }
+
+    /** يشغّل الفيديو (أو القائمة) في النافذة المصغّرة مباشرة دون مغادرة الصفحة الحالية. */
+    private void playDirect(Uri u) {
+        String id = u.getLastPathSegment();
+        if (id == null || !id.matches("[A-Za-z0-9_-]{11}")) return;
+        String list = u.getQueryParameter("list");
+        String url = "https://m.youtube.com/watch?v=" + id
+                + (list != null && list.matches("[A-Za-z0-9_-]{10,64}") ? "&list=" + list : "");
+        h.post(() -> {
+            getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).edit().putBoolean("mini", true).apply();
+            startBg(url, -1, false);
+            say("\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u0641\u064A \u0627\u0644\u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u0645\u0635\u063A\u0651\u0631\u0629");
+        });
+    }
+
     /** SponsorBlock: يتخطى المقاطع المحمّلة تلقائيًا (فحص كل 400ms داخل الصفحة). */
     private static final String SB_JS =
             "(function(id,segs){var w=window;w.__sbId=id;w.__sbSegs=segs;if(w.__sbInit)return;w.__sbInit=1;"
@@ -2029,6 +2066,7 @@ public class BrowserActivity extends Activity {
         web.evaluateJavascript(CAP_JS.replace("%P%", String.valueOf(FontPrefs.capPct(this)))
                 .replace("%C%", FontPrefs.capColor(this)).replace("%B%", FontPrefs.capBg(this)), null);
         applyNoAutoCc();
+        applyDirect();
         web.evaluateJavascript(SCALE_JS.replace("%T%", String.valueOf(p)).replace("%M%", String.valueOf(FontPrefs.metaPct(this))), null);
         web.evaluateJavascript(TITLE_JS.replace("%L%", l).replace("%W%", w).replace("%F%", f).replace("%B%", b), null);
     }
@@ -2272,6 +2310,18 @@ public class BrowserActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (r == null || r.getUrl() == null) return true;
                 Uri u = r.getUrl();
+                // تشغيل مباشر في النافذة المصغّرة (رابط داخلي خاص بالتطبيق من سكربت الصفحة)
+                if ("ytbgplay".equals(u.getScheme())) {
+                    if (directOn()) playDirect(u);
+                    return true;
+                }
+                // تحميل كامل لصفحة فيديو (ليس SPA): يُحوَّل أيضًا للنافذة المصغّرة
+                if (r.isForMainFrame() && r.hasGesture() && directOn() && PlayerService.navAllowedBrowser(u)
+                        && PlayerService.parseVideoId(u.toString()) != null) {
+                    playDirect(Uri.parse("ytbgplay://play/" + PlayerService.parseVideoId(u.toString())
+                            + (PlayerService.parseListId(u.toString()) != null ? "?list=" + PlayerService.parseListId(u.toString()) : "")));
+                    return true;
+                }
                 // نسمح فقط بالتنقل داخل نطاقات يوتيوب/جوجل المعروفة؛ أي رابط آخر يُحجب
                 if (r.isForMainFrame() && PlayerService.navAllowedBrowser(u)) {
                     String hh = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.US);
