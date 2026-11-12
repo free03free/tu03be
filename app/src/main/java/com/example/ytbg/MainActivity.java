@@ -817,7 +817,26 @@ public class MainActivity extends Activity {
         }), lp(MP, WC, 8));
         parent.addView(button("التحقق من تحديث على GitHub", cAccent, 0xFFFFFFFF, 14, v -> checkForUpdate(url.getText().toString())), lp(MP, WC, 8));
         parent.addView(button("تثبيت آخر ملف منزَّل", cChip, cText, 14, v -> AppUpdater.install(this)), lp(MP, WC, 8));
+        parent.addView(button("حذف الملفات المنزَّلة", cChip, cText, 14, v -> confirmDeleteDownloads()), lp(MP, WC, 8));
         parent.addView(text("إن لم يظهر مثبّت أندرويد فاسمح لهذا التطبيق بـ«تثبيت تطبيقات غير معروفة» من الإعدادات التي ستُفتح، ثم اضغط «تثبيت آخر ملف منزَّل».", 12, cSub, false), lp(WC, WC, 8));
+    }
+
+    private void confirmDeleteDownloads() {
+        if (UpdateService.active) {
+            toast("التنزيل جارٍ في الخلفية، انتظر حتى ينتهي أو ألغِه أولًا");
+            return;
+        }
+        final long size = AppUpdater.downloadedBytes(this);
+        if (size <= 0) {
+            toast("لا توجد ملفات تحديث منزَّلة");
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("حذف الملفات المنزَّلة")
+                .setMessage("سيُحذف ملف التحديث المنزَّل (" + android.text.format.Formatter.formatShortFileSize(this, size) + "). يمكنك تنزيله مجددًا لاحقًا.")
+                .setPositiveButton("حذف", (d, w) -> toast(AppUpdater.deleteDownloaded(this)
+                        ? "تم حذف الملفات المنزَّلة" : "تعذّر حذف بعض الملفات"))
+                .setNegativeButton("إلغاء", null).show();
     }
 
     private void checkForUpdate(String input) {

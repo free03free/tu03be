@@ -255,6 +255,22 @@ final class AppUpdater {
         return new File(ctx.getCacheDir(), "updates/update.apk");
     }
 
+    /** حجم الملفات المنزَّلة في مجلد التحديثات (0 إن لم يوجد شيء). */
+    static long downloadedBytes(Context ctx) {
+        File[] fs = apkFile(ctx).getParentFile().listFiles();
+        long n = 0;
+        if (fs != null) for (File f : fs) if (f.isFile()) n += f.length();
+        return n;
+    }
+
+    /** يحذف كل ما نُزِّل للتحديث. يعيد true إن لم يبقَ شيء. */
+    static boolean deleteDownloaded(Context ctx) {
+        File[] fs = apkFile(ctx).getParentFile().listFiles();
+        boolean ok = true;
+        if (fs != null) for (File f : fs) if (!f.delete()) ok = false;
+        return ok;
+    }
+
     static void download(final Context ctx, final Release rel, final AtomicBoolean cancel,
                          final Progress pg, final Done cb) {
         final Context app = ctx.getApplicationContext();
