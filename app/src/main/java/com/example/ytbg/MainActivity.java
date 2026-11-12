@@ -821,6 +821,11 @@ public class MainActivity extends Activity {
     }
 
     private void checkForUpdate(String input) {
+        if (UpdateService.active) {
+            toast("التنزيل جارٍ في الخلفية");
+            showUpdateProgress();
+            return;
+        }
         final String s = input.trim();
         if (AppUpdater.metaUrl(s) == null) {
             toast("رابط غير صالح: استبدل ... باسم المستودع، ويجب أن يكون من github.com");
@@ -849,26 +854,72 @@ public class MainActivity extends Activity {
                 .setNegativeButton("لاحقًا", null).show();
     }
 
+    private android.app.AlertDialog updDlg;
+    private UpdateService.Listener updL;
+
+    private static String updText(long done, long total) {
+        return total > 0
+                ? "جارٍ التنزيل… " + (done * 100 / total) + "%  (" + (done >> 20) + " / " + (total >> 20) + " م.ب)"
+                : "جارٍ التنزيل… " + (done >> 20) + " م.ب";
+    }
+
+    private void detachUpdateUi() {
+        if (updL != null) UpdateService.clearListener(updL);
+        updL = null;
+        if (updDlg != null) {
+            try { updDlg.dismiss(); } catch (Exception ignored) { }
+            updDlg = null;
+        }
+    }
+
+    /** التنزيل يجري في UpdateService (خدمة أمامية) فيستمر عند إخفاء النافذة أو مغادرة التطبيق. */
     private void startUpdateDownload(AppUpdater.Release rel) {
-        final java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean(false);
-        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
-                .setTitle("تنزيل التحديث").setMessage("جارٍ التنزيل… 0%").setCancelable(false)
-                .setNegativeButton("إلغاء", (d, w) -> cancel.set(true)).create();
-        dlg.show();
-        AppUpdater.download(this, rel, cancel, (done, total) -> {
-            String m = total > 0 ? "جارٍ التنزيل… " + (done * 100 / total) + "%  (" + (done >> 20) + " / " + (total >> 20) + " م.ب)"
-                    : "جارٍ التنزيل… " + (done >> 20) + " م.ب";
-            dlg.setMessage(m);
-        }, err -> {
-            try { dlg.dismiss(); } catch (Exception ignored) { }
-            if (isFinishing()) return;
-            if (err == null) {
-                AppUpdater.install(this);
-            } else if (!AppUpdater.CANCELLED.equals(err)) {
-                new android.app.AlertDialog.Builder(this).setTitle("فشل التحديث").setMessage(err)
-                        .setPositiveButton("حسنًا", null).show();
+        if (!UpdateService.active) UpdateService.start(this, rel);
+        showUpdateProgress();
+    }
+
+    private void showUpdateProgress() {
+        if (updDlg != null && updDlg.isShowing()) return;
+        updDlg = new android.app.AlertDialog.Builder(this)
+                .setTitle("تنزيل التحديث")
+                .setMessage(updText(UpdateService.doneBytes, UpdateService.totalBytes))
+                .setCancelable(false)
+                .setNegativeButton("إلغاء", (d, w) -> {
+                    detachUpdateUi();
+                    UpdateService.cancel(this);
+                })
+                .setNeutralButton("إخفاء", (d, w) -> {
+                    detachUpdateUi();
+                    toast("يستمر التنزيل في الخلفية، وسيصلك إشعار عند اكتماله");
+                })
+                .create();
+        updL = new UpdateService.Listener() {
+            @Override
+            public void onProgress(long done, long total) {
+                android.app.AlertDialog d = updDlg;
+                if (d != null) d.setMessage(updText(done, total));
             }
-        });
+
+            @Override
+            public void onDone(String err) {
+                detachUpdateUi();
+                if (isFinishing()) return;
+                if (err == null) {
+                    AppUpdater.install(MainActivity.this);
+                } else if (!AppUpdater.CANCELLED.equals(err)) {
+                    new android.app.AlertDialog.Builder(MainActivity.this).setTitle("فشل التحديث").setMessage(err)
+                            .setPositiveButton("حسنًا", null).show();
+                }
+            }
+        };
+        UpdateService.setListener(updL);
+        updDlg.show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        detachUpdateUi();
+        super.onDestroy();
     }
 
     private void confirmImport() {
@@ -2054,6 +2105,10 @@ public class MainActivity extends Activity {
     }
 
     private void handle(Intent i) {
+        if (i != null && UpdateService.A_INSTALL.equals(i.getAction())) {
+            AppUpdater.install(this);
+            return;
+        }
         if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
         String raw = i.getStringExtra(Intent.EXTRA_TEXT);
         String u = extract(raw);
