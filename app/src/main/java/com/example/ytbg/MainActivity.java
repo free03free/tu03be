@@ -1073,7 +1073,7 @@ public class MainActivity extends Activity {
         addSlider(sec, "حجم نص تفاصيل الفيديوهات المقترحة (القناة والمشاهدات)", "meta_pct", 1, 400, 100, null);
         addSlider(sec, "تصغير/تكبير كل نص صفحة يوتيوب (يشمل العناوين والتفاصيل معًا)", "page_zoom", 20, 300, 100, null);
         heading(sec, "الترجمة (CC) داخل يوتيوب");
-        addSwitch(sec, "منع ظهور الترجمة تلقائيًا (لا تظهر إلا إن فعّلتها أنت من زر الترجمة)", prefs.getBoolean("cap_noauto", true),
+        addSwitch(sec, "منع ظهور الترجمة تلقائيًا في المتصفح والنافذة المصغّرة (في المتصفح تظهر إن فعّلتها أنت من زر الترجمة؛ في النافذة المصغّرة تُمنع دائمًا ويسري على الفيديو التالي)", prefs.getBoolean("cap_noauto", true),
                 (cb, on) -> prefs.edit().putBoolean("cap_noauto", on).apply());
         addSlider(sec, "حجم نص الترجمة", "cap_pct", 20, 300, 100, null);
         cycleButton(sec, "لون نص الترجمة", "cap_color", FontPrefs.CAP_COLOR_NAMES);

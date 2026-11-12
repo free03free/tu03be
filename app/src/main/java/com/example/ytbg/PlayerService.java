@@ -220,15 +220,24 @@ public class PlayerService extends Service {
             + "var player=null,lastError=0,lastState=-2;window.__vcState='';"
             + "window.addEventListener('message',function(e){if(String(e.origin).indexOf('https://www.youtube')!==0)return;"
             + "var d=e.data;if(typeof d==='string'&&/^ytbgA:(ok|suspended|noctx|err|novideo)$/.test(d))window.__vcState=d.slice(6);});"
+            // منع ظهور الترجمة (CC) تلقائيًا: يوتيوب يفعّلها من تفضيلات الحساب/الجلسة، فنُطفئها عند كل فيديو جديد
+            + "var lastVid='',ccIv=null;"
+            + "function nocc(){if(!__NOCC__||!player)return;"
+            + "try{player.unloadModule('captions');}catch(x){}"
+            + "try{player.setOption('captions','track',{});}catch(x){}}"
+            + "function ccBurst(){if(!__NOCC__)return;if(ccIv)clearInterval(ccIv);var n=0;"
+            + "ccIv=setInterval(function(){nocc();if(++n>24){clearInterval(ccIv);ccIv=null;}},500);}"
+            + "function ccCheck(){if(!__NOCC__||!player)return;try{var d=player.getVideoData&&player.getVideoData();"
+            + "var id=d&&d.video_id;if(id&&id!==lastVid){lastVid=id;ccBurst();}}catch(x){}}"
             + "function onYouTubeIframeAPIReady(){"
             + " player=new YT.Player('p',{width:'100%',height:'100%',__VID__"
-            + " playerVars:{__LIST__autoplay:1,playsinline:1,controls:0,fs:0,rel:0,iv_load_policy:3,start:__START__,origin:'https://example.com'},"
-            + " events:{onReady:function(e){var t=e.target;"
+            + " playerVars:{__LIST__autoplay:1,playsinline:1,controls:0,fs:0,rel:0,iv_load_policy:3,cc_load_policy:0,start:__START__,origin:'https://example.com'},"
+            + " events:{onReady:function(e){var t=e.target;ccBurst();"
             + " if(__LP__){try{t.setLoop(true);}catch(x){}}"
             + " if(__SH__){try{t.setShuffle(true);}catch(x){}}"
             + " t.playVideo();"
             + " if(__RESH__){setTimeout(function(){try{t.playVideoAt(0);}catch(x){}},800);}},"
-            + " onStateChange:function(e){lastState=e.data;},"
+            + " onStateChange:function(e){lastState=e.data;ccCheck();},"
             + " onError:function(e){lastError=e.data;}}});"
             + "}"
             + "</script></body></html>";
@@ -1330,7 +1339,8 @@ public class PlayerService extends Service {
                 .replace("__START__", String.valueOf(st))
                 .replace("__LP__", String.valueOf(listLoop))
                 .replace("__SH__", String.valueOf(listShuffle))
-                .replace("__RESH__", String.valueOf(listShuffle && id == null));
+                .replace("__RESH__", String.valueOf(listShuffle && id == null))
+                .replace("__NOCC__", String.valueOf(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("cap_noauto", true)));
         // عزل الكلام في الخلفية: نحقن سكربت الصوت داخل إطار مشغّل يوتيوب نفسه (لا يمكن الوصول إليه من الصفحة الأم)
         try {
             android.content.SharedPreferences vp = getSharedPreferences(PREFS, MODE_PRIVATE);
