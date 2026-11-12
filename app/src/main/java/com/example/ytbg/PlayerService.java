@@ -708,6 +708,38 @@ public class PlayerService extends Service {
         return Math.max(dpx(56), Math.min(max, w));
     }
 
+    // ---------- إطار التلفاز حول النافذة المصغّرة ----------
+    private TvFrame miniFrame;
+
+    private int tvStyle() {
+        return getSharedPreferences(PREFS, MODE_PRIVATE).getInt("mini_frame", TvFrame.DEFAULT);
+    }
+
+    /** ارتفاع النافذة لعرض معيّن: فيديو 16:9 + هوامش إطار التلفاز المختار. */
+    private int miniH(int w) {
+        return TvFrame.height(tvStyle(), w);
+    }
+
+    private FrameLayout.LayoutParams webLp(int w) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        int[] m = TvFrame.margins(tvStyle(), w);
+        lp.setMargins(m[0], m[1], m[2], m[3]);
+        return lp;
+    }
+
+    /** يطبّق الشكل الحالي: خلفية النافذة، رسم الإطار، وهوامش الفيديو. */
+    private void applyMiniFrame() {
+        if (miniRoot == null || miniParked || web == null || miniLp == null) return;
+        int s = tvStyle();
+        miniRoot.setBackgroundColor(s == 0 ? Color.BLACK : Color.TRANSPARENT);
+        if (miniFrame != null) miniFrame.setStyle(s);
+        try {
+            web.setLayoutParams(webLp(miniLp.width));
+        } catch (Exception ignored) {
+        }
+    }
+
     private void clampMiniPos() {
         if (miniLp == null) return;
         int sw = getResources().getDisplayMetrics().widthPixels;
@@ -736,7 +768,8 @@ public class PlayerService extends Service {
         if (miniLp == null || miniRoot == null || miniParked) return;
         int w = clampMiniW(wpx);
         miniLp.width = w;
-        miniLp.height = w * 9 / 16;
+        miniLp.height = miniH(w);
+        applyMiniFrame();
         clampMiniPos();
         updateMini();
     }
@@ -872,7 +905,7 @@ public class PlayerService extends Service {
         if (wmgr == null) wmgr = (WindowManager) getSystemService(WINDOW_SERVICE);
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         int w = clampMiniW(dpx(p.getInt("mini_w", 160)));
-        miniLp = new WindowManager.LayoutParams(w, w * 9 / 16,
+        miniLp = new WindowManager.LayoutParams(w, miniH(w),
                 Compat.overlayType(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
@@ -884,11 +917,15 @@ public class PlayerService extends Service {
 
         final FrameLayout root = new FrameLayout(this);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        root.setBackgroundColor(Color.BLACK);
+        root.setBackgroundColor(tvStyle() == 0 ? Color.BLACK : Color.TRANSPARENT);
         if (web.getParent() instanceof ViewGroup) {
             ((ViewGroup) web.getParent()).removeView(web);
         }
-        root.addView(web, new FrameLayout.LayoutParams(
+        root.addView(web, webLp(w));
+        // إطار التلفاز فوق الفيديو وتحت طبقة اللمس
+        miniFrame = new TvFrame(this);
+        miniFrame.setStyle(tvStyle());
+        root.addView(miniFrame, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // طبقة اللمس: سحب = تحريك، قرص بإصبعين = تغيير الحجم، نقرة = تشغيل/إيقاف
@@ -1084,15 +1121,11 @@ public class PlayerService extends Service {
         miniRoot.setVisibility(View.VISIBLE);
         miniLp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         miniLp.width = w;
-        miniLp.height = w * 9 / 16;
+        miniLp.height = miniH(w);
         miniLp.x = p.getInt("mini_x", dpx(16));
         miniLp.y = p.getInt("mini_y", dpx(120));
         clampMiniPos();
-        try {
-            web.setLayoutParams(new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        } catch (Exception ignored) {
-        }
+        applyMiniFrame();
         updateMini();
         return true;
     }
@@ -1103,6 +1136,7 @@ public class PlayerService extends Service {
         FrameLayout r = miniRoot;
         if (r == null) return;
         miniRoot = null;
+        miniFrame = null;
         ui.removeCallbacks(hideMiniCtl);
         miniClose = null;
         miniGrip = null;

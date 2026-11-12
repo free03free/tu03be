@@ -1565,6 +1565,36 @@ public class BrowserActivity extends Activity {
             + "s.textContent=q+'{'+(p!==100?'font-size:'+(16*p/100)+'px!important;line-height:1.35!important;':'')"
             + "+(c?'color:'+c+'!important;':'')+(b?'background:'+b+'!important;':'')+'}';})(%P%,'%C%','%B%');";
 
+    /**
+     * يمنع ظهور الترجمة (CC) تلقائيًا: إن كانت مفعّلة دون أن يلمسها المستخدم في هذا الفيديو تُطفأ خلال أول 20 ثانية.
+     * أي نقر حقيقي على زر/قائمة الترجمة أو ضغط C يوقف التدخل لهذا الفيديو فتبقى كما اختارها المستخدم.
+     */
+    private static final String NOCC_JS =
+            "(function(on){var w=window;w.__ytbgNoCC=on;if(w.__ytbgCCInit)return;w.__ytbgCCInit=1;"
+            + "var vid='',manual=false,t0=0;"
+            + "function gid(){try{return new URLSearchParams(location.search).get('v')||'';}catch(e){return '';}}"
+            + "document.addEventListener('click',function(e){if(!e.isTrusted)return;var t=e.target;if(!t||!t.closest)return;"
+            + "var m=t.closest('.ytp-menuitem,.ytp-subtitles-button,[aria-label*=ترجمة],[aria-label*=ubtitle],[aria-label*=aption]');"
+            + "if(m&&(m.matches('.ytp-subtitles-button,[aria-label*=ترجمة],[aria-label*=ubtitle],[aria-label*=aption]')"
+            + "||/ترجمة|ubtitle|aption|CC/i.test(m.textContent||'')))manual=true;},true);"
+            + "document.addEventListener('keydown',function(e){if(!e.isTrusted||e.ctrlKey||e.metaKey||e.altKey)return;"
+            + "if(e.key!=='c'&&e.key!=='C')return;var t=e.target;"
+            + "if(t&&(/^(INPUT|TEXTAREA)$/.test(t.tagName)||t.isContentEditable))return;manual=true;},true);"
+            + "setInterval(function(){try{if(!w.__ytbgNoCC)return;var v=gid();"
+            + "if(v!==vid){vid=v;manual=false;t0=Date.now();}"
+            + "if(!v||manual||Date.now()-t0>20000)return;"
+            + "var p=document.getElementById('movie_player');if(!p||!p.getOption||!p.setOption)return;"
+            + "var tr=p.getOption('captions','track');if(tr&&tr.languageCode)p.setOption('captions','track',{});"
+            + "}catch(e){}},500);})(%ON%);";
+
+    private boolean noAutoCc() {
+        return getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getBoolean("cap_noauto", true);
+    }
+
+    private void applyNoAutoCc() {
+        if (web != null) web.evaluateJavascript(NOCC_JS.replace("%ON%", noAutoCc() ? "true" : "false"), null);
+    }
+
     /** SponsorBlock: يتخطى المقاطع المحمّلة تلقائيًا (فحص كل 400ms داخل الصفحة). */
     private static final String SB_JS =
             "(function(id,segs){var w=window;w.__sbId=id;w.__sbSegs=segs;if(w.__sbInit)return;w.__sbInit=1;"
@@ -1998,6 +2028,7 @@ public class BrowserActivity extends Activity {
         }
         web.evaluateJavascript(CAP_JS.replace("%P%", String.valueOf(FontPrefs.capPct(this)))
                 .replace("%C%", FontPrefs.capColor(this)).replace("%B%", FontPrefs.capBg(this)), null);
+        applyNoAutoCc();
         web.evaluateJavascript(SCALE_JS.replace("%T%", String.valueOf(p)).replace("%M%", String.valueOf(FontPrefs.metaPct(this))), null);
         web.evaluateJavascript(TITLE_JS.replace("%L%", l).replace("%W%", w).replace("%F%", f).replace("%B%", b), null);
     }

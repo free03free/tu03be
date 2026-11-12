@@ -1073,6 +1073,8 @@ public class MainActivity extends Activity {
         addSlider(sec, "حجم نص تفاصيل الفيديوهات المقترحة (القناة والمشاهدات)", "meta_pct", 1, 400, 100, null);
         addSlider(sec, "تصغير/تكبير كل نص صفحة يوتيوب (يشمل العناوين والتفاصيل معًا)", "page_zoom", 20, 300, 100, null);
         heading(sec, "الترجمة (CC) داخل يوتيوب");
+        addSwitch(sec, "منع ظهور الترجمة تلقائيًا (لا تظهر إلا إن فعّلتها أنت من زر الترجمة)", prefs.getBoolean("cap_noauto", true),
+                (cb, on) -> prefs.edit().putBoolean("cap_noauto", on).apply());
         addSlider(sec, "حجم نص الترجمة", "cap_pct", 20, 300, 100, null);
         cycleButton(sec, "لون نص الترجمة", "cap_color", FontPrefs.CAP_COLOR_NAMES);
         cycleButton(sec, "خلفية الترجمة", "cap_bg", FontPrefs.CAP_BG_NAMES);
@@ -1805,6 +1807,41 @@ public class MainActivity extends Activity {
             }
         });
         secMini.addView(miniSeek, lp(MP, WC, 4));
+        // شكل إطار التلفاز حول النافذة المصغّرة + معاينة
+        secMini.addView(text("إطار النافذة المصغّرة (على شكل تلفاز)", 14, cText, true), lp(WC, WC, 12));
+        final android.widget.FrameLayout tvPrev = new android.widget.FrameLayout(this);
+        final View tvScreen = new View(this);
+        final TvFrame tvView = new TvFrame(this);
+        tvPrev.addView(tvScreen);
+        tvPrev.addView(tvView, new android.widget.FrameLayout.LayoutParams(MP, MP));
+        final TextView[] tvBtn = new TextView[1];
+        final Runnable tvShow = () -> {
+            int tvS = Math.max(0, Math.min(TvFrame.COUNT - 1, prefs.getInt("mini_frame", TvFrame.DEFAULT)));
+            int tvPw = dp(240);
+            int[] tvMg = TvFrame.margins(tvS, tvPw);
+            android.widget.FrameLayout.LayoutParams tvSl = new android.widget.FrameLayout.LayoutParams(MP, MP);
+            tvSl.setMargins(tvMg[0], tvMg[1], tvMg[2], tvMg[3]);
+            tvScreen.setLayoutParams(tvSl);
+            GradientDrawable tvG = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF1E3A5F, 0xFF0B1626});
+            tvScreen.setBackground(tvG);
+            tvView.setStyle(tvS);
+            LinearLayout.LayoutParams tvPl = lp(tvPw, TvFrame.height(tvS, tvPw), 8);
+            tvPl.gravity = Gravity.CENTER_HORIZONTAL;
+            tvPrev.setLayoutParams(tvPl);
+            tvBtn[0].setText("الشكل: " + TvFrame.NAMES[tvS] + "  \u21BB");
+        };
+        final View.OnClickListener tvNext = v -> {
+            int tvS = (prefs.getInt("mini_frame", TvFrame.DEFAULT) + 1) % TvFrame.COUNT;
+            prefs.edit().putInt("mini_frame", tvS).apply();
+            tvShow.run();
+            applyMiniSize();
+        };
+        tvBtn[0] = button("", cChip, cText, 14, tvNext);
+        secMini.addView(tvBtn[0], lp(MP, WC, 8));
+        secMini.addView(tvPrev, lp(dp(240), dp(135), 8));
+        tvPrev.setOnClickListener(tvNext);
+        tvShow.run();
+        secMini.addView(text("اضغط الزر أو المعاينة لتبديل الشكل: بدون إطار، تلفاز عصري رفيع، تلفاز قديم خشبي، تلفاز بهوائي، شاشة على حامل، إطار نيون. يُطبَّق فورًا على النافذة المفتوحة، وتبقى نسبة الفيديو 16:9 داخل الإطار.", 12, cSub, false), lp(WC, WC, 6));
         secMini.addView(button("استعادة الحجم والمكان الافتراضيين", cChip, cText, 13, v -> resetMini()),
                 lp(MP, dp(44), 8));
         secMini.addView(text("اسحب النافذة لتحريكها، اقرص بإصبعين أو اسحب الزاوية لتغيير الحجم، "

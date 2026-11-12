@@ -13,8 +13,8 @@ android {
         // targetSdk 36 مقصود: رفعه إلى 35+ يفرض واجهة حافة-إلى-حافة، ورفعه إلى 36+ يعطّل onBackPressed.
         minSdk 24
         targetSdk 36
-        versionCode 37
-        versionName "7.0"
+        versionCode 39
+        versionName "7.2"
 
         // معماريات الأجهزة الحقيقية فقط (يحذف armeabi وmips القديمة ويصغّر الـ APK)
         ndk {
