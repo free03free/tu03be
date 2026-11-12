@@ -1267,6 +1267,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Compat.routeBack(this);
         Guard.applySecure(this);
         prefs = getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE);
         dens = getResources().getDisplayMetrics().density;

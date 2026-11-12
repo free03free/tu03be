@@ -19,6 +19,25 @@ final class Compat {
         else c.startService(i);
     }
 
+    /**
+     * مع targetSdk 36 لا يستدعي أندرويد 16 الدالة onBackPressed، فيخرج التطبيق كليًا.
+     * نسجّل معالج رجوع حديثًا يستدعيها بنفسه ليبقى منطق الرجوع الحالي كما هو.
+     */
+    static void routeBack(final android.app.Activity a) {
+        if (Build.VERSION.SDK_INT < 33) return; // تحت 33 تُستدعى onBackPressed تلقائيًا
+        try {
+            a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    new android.window.OnBackInvokedCallback() {
+                        @Override
+                        @SuppressWarnings("deprecation")
+                        public void onBackInvoked() {
+                            a.onBackPressed();
+                        }
+                    });
+        } catch (Throwable ignored) { }
+    }
+
     static int overlayType() {
         return Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY

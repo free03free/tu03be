@@ -2162,6 +2162,7 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Compat.routeBack(this);
         Guard.applySecure(this);
         Compat.publishShareShortcut(this);
         dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)

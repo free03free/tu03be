@@ -176,6 +176,7 @@ public class LibraryActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Compat.routeBack(this);
         Guard.applySecure(this);
         prefs = getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE);
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
