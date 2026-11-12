@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- هدف مشاركة مباشر: يظهر التطبيق في الصف العلوي من قائمة المشاركة (أندرويد 10+) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="com.example.ytbg.MainActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="com.example.ytbg.category.PLAY_YT" />
+    </share-target>
+</shortcuts>

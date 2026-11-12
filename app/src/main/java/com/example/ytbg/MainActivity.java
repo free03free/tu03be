@@ -46,7 +46,7 @@ import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
     private static final Pattern URL = Pattern.compile("https://\\S+", Pattern.CASE_INSENSITIVE);
-    private static final Pattern T_PARAM = Pattern.compile("[?&](?:t|start)=(\\d+)");
+    private static final Pattern T_PARAM = Pattern.compile("[?&](?:t|start)=([0-9hmsHMS]+)");
 
     private static final int[] SKIPS = {5, 10, 15, 30};
     private static final int[] MAX_POS = {50, 100, 300, 1000};
@@ -1475,6 +1475,9 @@ public class MainActivity extends Activity {
         secBackup.addView(text("الملف نص عادي غير مشفّر: احفظه في مكان خاص ولا تشاركه. إعدادات الأمان (القفل وغيره) لا تدخل فيه ولا تُستورد منه، وكذلك أي مفتاح يشبه الأسرار.", 12, cSub, false), lp(WC, WC, 8));
         LinearLayout secUpdate = section(root, "\u2B07", 0xFF2E7D32, "تحديث التطبيق", "التحقق من إصدار جديد على GitHub وتثبيته");
         buildUpdateUi(secUpdate);
+        LinearLayout secOpen = section(root, "\uD83D\uDD17", 0xFF1565C0, "الفتح من الروابط والمشاركة", "ظهور التطبيق عند فتح روابط يوتيوب");
+        secOpen.addView(text("ليظهر هذا التطبيق كخيار عند الضغط على رابط يوتيوب في المتصفح أو واتساب: افتح الإعدادات ← «إضافة روابط» ← فعّل روابط يوتيوب. في أندرويد 12+ لا يظهر التطبيق للروابط إلا بعد هذه الخطوة. أما المشاركة من تطبيق يوتيوب فتعمل مباشرة، ويظهر التطبيق في الصف العلوي بعد استخدامه مرة.", 13, cSub, false), lp(MP, WC, 8));
+        secOpen.addView(button("فتح إعدادات «الفتح افتراضيًا»", cChip, cText, 14, v -> openByDefault()), lp(MP, WC, 8));
         secLook.addView(text("عرض قوائم المكتبة (الاشتراكات والسجل)", 13, cSub, false), lp(WC, WC, 12));
         thumbChips = chips(secLook, new String[]{"عادي", "صور مصغرة"}, i -> {
             prefs.edit().putBoolean("thumbs", i == 1).apply();
@@ -2017,6 +2020,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
+        Compat.publishShareShortcut(this);
         handle(getIntent());
     }
 
@@ -2109,12 +2113,19 @@ public class MainActivity extends Activity {
             AppUpdater.install(this);
             return;
         }
-        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
-        String raw = i.getStringExtra(Intent.EXTRA_TEXT);
+        if (i == null) return;
+        final boolean view = Intent.ACTION_VIEW.equals(i.getAction()) && i.getData() != null;
+        final String raw;
+        if (view) raw = i.getDataString();
+        else if (Intent.ACTION_SEND.equals(i.getAction())) raw = i.getStringExtra(Intent.EXTRA_TEXT);
+        else return;
         String u = extract(raw);
-        if (u == null) return;
-        if (!PlayerService.isPlayable(u)) {
-            toast(rejectMsg(u));
+        if (u == null || !PlayerService.isPlayable(u)) {
+            if (view) {
+                openElsewhere(i); // رابط لا نشغّله (قناة @ مثلًا): نسلّمه لتطبيق آخر بدل رفضه
+                return;
+            }
+            if (u != null) toast(rejectMsg(u));
             return;
         }
         int sm = shareMode();
@@ -2141,6 +2152,36 @@ public class MainActivity extends Activity {
         play(u, urlStart(u));
         toast("بدأ التشغيل في الخلفية");
         finish();
+    }
+
+    /** يسلّم رابط https لا يدعمه التطبيق إلى متصفح/يوتيوب الأصلي (مع استبعاد نفسه). */
+    private void openElsewhere(Intent src) {
+        try {
+            Uri d = src.getData();
+            if (d == null || !"https".equalsIgnoreCase(d.getScheme())) {
+                finish();
+                return;
+            }
+            Intent ch = Intent.createChooser(new Intent(Intent.ACTION_VIEW, d), "فتح الرابط باستخدام");
+            ch.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,
+                    new android.content.ComponentName[]{new android.content.ComponentName(this, MainActivity.class)});
+            startActivity(ch);
+        } catch (Exception e) {
+            toast("تعذّر فتح الرابط");
+        }
+        finish();
+    }
+
+    /** يفتح شاشة «الفتح افتراضيًا» ليفعّل المستخدم روابط يوتيوب لهذا التطبيق (أندرويد 12+). */
+    private void openByDefault() {
+        try {
+            Uri pkg = Uri.parse("package:" + getPackageName());
+            startActivity(new Intent(Build.VERSION.SDK_INT >= 31
+                    ? Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS
+                    : Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg));
+        } catch (Exception e) {
+            toast("افتح: إعدادات التطبيق ← الفتح افتراضيًا");
+        }
     }
 
     /** نافذة صغيرة لكتابة اسم العنصر قبل إضافته لقائمة الانتظار (عند المشاركة). */
@@ -2225,16 +2266,27 @@ public class MainActivity extends Activity {
         return u.length() > 2048 ? null : u;
     }
 
-    // يلتقط ?t=90 أو &start=90 من الرابط
+    // يلتقط ?t=90 أو &start=90 أو t=1m30s أو t=1h2m3s من الرابط (-1 إن لم يوجد)
     private static int urlStart(String url) {
         Matcher m = T_PARAM.matcher(url);
-        if (m.find()) {
-            try {
-                return Integer.parseInt(m.group(1));
-            } catch (NumberFormatException ignored) {
-            }
-        }
+        if (m.find()) return ytTime(m.group(1));
         return -1;
+    }
+
+    /** يحوّل 90 أو 1m30s أو 1h2m3s إلى ثوانٍ، و-1 إن كانت الصيغة غير صالحة. */
+    static int ytTime(String t) {
+        if (t == null || t.isEmpty() || t.length() > 12) return -1;
+        try {
+            if (t.matches("\\d{1,7}")) return Integer.parseInt(t);
+            Matcher m = Pattern.compile("(?i)^(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?$").matcher(t);
+            if (!m.matches()) return -1;
+            int h = m.group(1) == null ? 0 : Integer.parseInt(m.group(1));
+            int mi = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
+            int se = m.group(3) == null ? 0 : Integer.parseInt(m.group(3));
+            return h * 3600 + mi * 60 + se;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     // يقبل: 90 أو 2:45 أو 2.45 أو 2و45 أو 1:02:03 (وأرقامًا عربية)، ويعيد -1 إن كان غير صالح

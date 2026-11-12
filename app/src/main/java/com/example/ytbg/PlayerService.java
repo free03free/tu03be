@@ -1200,14 +1200,15 @@ public class PlayerService extends Service {
             Uri u = Uri.parse(url);
             String t = u.getQueryParameter("t");
             if (t == null) t = u.getQueryParameter("start");
-            if (t == null) return 0;
-            int n = 0;
-            for (int k = 0; k < t.length() && k < 6; k++) {
-                char c = t.charAt(k);
-                if (c < '0' || c > '9') break;
-                n = n * 10 + (c - '0');
-            }
-            return n;
+            if (t == null || t.isEmpty() || t.length() > 12) return 0;
+            if (t.matches("\\d{1,7}")) return Integer.parseInt(t);
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(?i)^(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?$").matcher(t);
+            if (!m.matches()) return 0;
+            int h = m.group(1) == null ? 0 : Integer.parseInt(m.group(1));
+            int mi = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
+            int se = m.group(3) == null ? 0 : Integer.parseInt(m.group(3));
+            return h * 3600 + mi * 60 + se;
         } catch (Exception e) {
             return 0;
         }

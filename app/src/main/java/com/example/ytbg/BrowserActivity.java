@@ -2163,6 +2163,7 @@ public class BrowserActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Guard.applySecure(this);
+        Compat.publishShareShortcut(this);
         dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         final int bar = dark ? 0xFF212121 : 0xFFFFFFFF;
