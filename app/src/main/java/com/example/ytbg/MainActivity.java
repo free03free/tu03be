@@ -1769,7 +1769,7 @@ public class MainActivity extends Activity {
                     .setNegativeButton("إلغاء", null).show();
         });
         secYt.addView(thBtn, lp(WC, WC, 8));
-        addSwitch(secYt, "إظهار أزرار «−1 دقيقة / +1 دقيقة» في الإشعار (مخفية افتراضيًا)", prefs.getBoolean("min_btns", false),
+        addSwitch(secYt, "إظهار أزرار «−1 دقيقة / +1 دقيقة» في الإشعار", prefs.getBoolean("min_btns", true),
                 (cb, on) -> prefs.edit().putBoolean("min_btns", on).apply());
         final TextView segBtn = button("دقة شريط الإشعار: " + prefs.getInt("seg_count", 20) + " جزءًا (اضغط للتغيير)", cChip, cText, 14, v -> {
             final android.widget.EditText et = new android.widget.EditText(this);

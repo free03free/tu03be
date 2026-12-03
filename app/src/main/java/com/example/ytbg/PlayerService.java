@@ -57,6 +57,7 @@ public class PlayerService extends Service {
     public static final String A_MINB = "com.example.ytbg.MINB"; // −1 دقيقة
     public static final String A_MINF = "com.example.ytbg.MINF"; // +1 دقيقة
     /** عدد أجزاء شريط الإشعار (يضبطه المستخدم من الإعدادات، 5 إلى 60). */
+    private static final int[] SEG_IDS = {R.id.n_s0, R.id.n_s1, R.id.n_s2, R.id.n_s3, R.id.n_s4, R.id.n_s5, R.id.n_s6, R.id.n_s7, R.id.n_s8, R.id.n_s9, R.id.n_s10, R.id.n_s11, R.id.n_s12, R.id.n_s13, R.id.n_s14, R.id.n_s15, R.id.n_s16, R.id.n_s17, R.id.n_s18, R.id.n_s19, R.id.n_s20, R.id.n_s21, R.id.n_s22, R.id.n_s23, R.id.n_s24, R.id.n_s25, R.id.n_s26, R.id.n_s27, R.id.n_s28, R.id.n_s29, R.id.n_s30, R.id.n_s31, R.id.n_s32, R.id.n_s33, R.id.n_s34, R.id.n_s35, R.id.n_s36, R.id.n_s37, R.id.n_s38, R.id.n_s39, R.id.n_s40, R.id.n_s41, R.id.n_s42, R.id.n_s43, R.id.n_s44, R.id.n_s45, R.id.n_s46, R.id.n_s47, R.id.n_s48, R.id.n_s49, R.id.n_s50, R.id.n_s51, R.id.n_s52, R.id.n_s53, R.id.n_s54, R.id.n_s55, R.id.n_s56, R.id.n_s57, R.id.n_s58, R.id.n_s59};
     private int segCount() {
         int v = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("seg_count", 20);
         return Math.max(5, Math.min(60, v));
@@ -1811,7 +1812,7 @@ public class PlayerService extends Service {
             big.setViewVisibility(R.id.n_barwrap, View.VISIBLE);
             big.setProgressBar(R.id.n_bar, 1000, (int) ((long) pSec * 1000L / dSec), false);
             for (int k = 0; k < 60; k++) {
-                int vid = getResources().getIdentifier("n_s" + k, "id", getPackageName());
+                int vid = SEG_IDS[k];
                 if (k >= sg) {
                     big.setViewVisibility(vid, View.GONE);
                     continue;
@@ -1825,7 +1826,9 @@ public class PlayerService extends Service {
             big.setTextViewText(R.id.n_time, fmt(pos) + " / " + fmt(dur));
         }
 
-        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("min_btns", false)) {
+        if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("min_btns", true)) {
+            big.setViewVisibility(R.id.n_minrow, View.GONE);
+        } else {
             big.setViewVisibility(R.id.n_minrow, View.VISIBLE);
             big.setTextViewText(R.id.n_m_back, ltr("\u22121") + " دقيقة");
             big.setTextViewText(R.id.n_m_fwd, ltr("+1") + " دقيقة");
