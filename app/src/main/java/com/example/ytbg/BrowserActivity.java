@@ -2140,13 +2140,14 @@ public class BrowserActivity extends Activity {
         @Override
         public void run() {
             boolean act = PlayerService.active;
-            strip.setVisibility(act ? View.VISIBLE : View.GONE);
+            boolean hideBar = getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getBoolean("hide_bar", false);
+            strip.setVisibility(act && !hideBar ? View.VISIBLE : View.GONE);
             if (act) {
                 stripTitle.setText(PlayerService.title);
                 stripToggle.setText(PlayerService.playingNow ? "\u275A\u275A" : "\u25B6");
             }
             int dSec = PlayerService.dur / 1000;
-            boolean showSeek = act && dSec > 0;
+            boolean showSeek = act && dSec > 0 && !hideBar;
             seekRow.setVisibility(showSeek ? View.VISIBLE : View.GONE);
             if (showSeek && !seekDrag) {
                 seekBar.setMax(dSec);

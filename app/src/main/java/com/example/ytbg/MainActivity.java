@@ -1750,13 +1750,13 @@ public class MainActivity extends Activity {
                 (cb, on) -> prefs.edit().putBoolean("perf", on).apply());
         addSwitch(secYt, "إظهار شريط التقدّم القابل للسحب في نافذة الفيديو المصغّرة", prefs.getBoolean("mini_seek", true),
                 (cb, on) -> prefs.edit().putBoolean("mini_seek", on).apply());
-        final TextView thBtn = button("سماكة شريط النافذة المصغّرة: " + prefs.getInt("mini_seek_th", 3) + " (اضغط للتغيير)", cChip, cText, 14, v -> {
+        final TextView thBtn = button("سماكة شريط النافذة المصغّرة: " + prefs.getInt("mini_seek_th", 6) + " (اضغط للتغيير)", cChip, cText, 14, v -> {
             final android.widget.EditText et = new android.widget.EditText(this);
             et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-            et.setText(String.valueOf(prefs.getInt("mini_seek_th", 3)));
+            et.setText(String.valueOf(prefs.getInt("mini_seek_th", 6)));
             et.setSelectAllOnFocus(true);
             new android.app.AlertDialog.Builder(this).setTitle("سماكة الشريط")
-                    .setMessage("أدخل رقمًا من 1 إلى 12 (الافتراضي 3). يزداد قليلًا أثناء السحب.")
+                    .setMessage("أدخل رقمًا من 1 إلى 12 (الافتراضي 6). يزداد قليلًا أثناء السحب.")
                     .setView(et)
                     .setPositiveButton("حفظ", (d, w) -> {
                         int n;
@@ -1769,8 +1769,29 @@ public class MainActivity extends Activity {
                     .setNegativeButton("إلغاء", null).show();
         });
         secYt.addView(thBtn, lp(WC, WC, 8));
-        addSwitch(secYt, "إظهار أزرار «−1 دقيقة / +1 دقيقة» في الإشعار", prefs.getBoolean("min_btns", true),
+        addSwitch(secYt, "إخفاء شريط التشغيل السفلي (العنوان وشريط التقدّم) أسفل التطبيق", prefs.getBoolean("hide_bar", false),
+                (cb, on) -> prefs.edit().putBoolean("hide_bar", on).apply());
+        addSwitch(secYt, "إظهار أزرار القفز المخصّص (±) في الإشعار", prefs.getBoolean("min_btns", true),
                 (cb, on) -> prefs.edit().putBoolean("min_btns", on).apply());
+        final TextView stepBtn = button("مدة قفز أزرار الإشعار: " + PlayerService.minStepOf(this) + " ثانية (اضغط للتغيير)", cChip, cText, 14, v -> {
+            final android.widget.EditText et = new android.widget.EditText(this);
+            et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            et.setText(String.valueOf(PlayerService.minStepOf(this)));
+            et.setSelectAllOnFocus(true);
+            new android.app.AlertDialog.Builder(this).setTitle("مدة القفز")
+                    .setMessage("أدخل عدد الثواني من 1 إلى 3600 (الافتراضي 60 = دقيقة). تُطبَّق على زرَّي − و + في الإشعار.")
+                    .setView(et)
+                    .setPositiveButton("حفظ", (d, w) -> {
+                        int n;
+                        try { n = Integer.parseInt(et.getText().toString().trim()); }
+                        catch (NumberFormatException e) { toast("رقم غير صالح"); return; }
+                        if (n < 1 || n > 3600) { toast("الرقم يجب أن يكون بين 1 و 3600"); return; }
+                        prefs.edit().putInt("min_step", n).apply();
+                        ((TextView) v).setText("مدة قفز أزرار الإشعار: " + n + " ثانية (اضغط للتغيير)");
+                    })
+                    .setNegativeButton("إلغاء", null).show();
+        });
+        secYt.addView(stepBtn, lp(WC, WC, 8));
         final TextView segBtn = button("دقة شريط الإشعار: " + prefs.getInt("seg_count", 20) + " جزءًا (اضغط للتغيير)", cChip, cText, 14, v -> {
             final android.widget.EditText et = new android.widget.EditText(this);
             et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);

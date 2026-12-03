@@ -608,9 +608,9 @@ public class PlayerService extends Service {
                 } else if (a.equals(A_FWD)) {
                     js("player && player.seekTo(player.getCurrentTime()+" + skipSec() + ",true)");
                 } else if (a.equals(A_MINB)) {
-                    js("player && player.seekTo(Math.max(0,player.getCurrentTime()-60),true)");
+                    js("player && player.seekTo(Math.max(0,player.getCurrentTime()-" + minStepSec() + "),true)");
                 } else if (a.equals(A_MINF)) {
-                    js("player && player.seekTo(player.getCurrentTime()+60,true)");
+                    js("player && player.seekTo(player.getCurrentTime()+" + minStepSec() + ",true)");
                 } else if (a.equals(A_SEEKF)) {
                     int sg = segCount();
                     int idx = Math.max(0, Math.min(sg - 1, i.getIntExtra(EXTRA_VALUE, 0)));
@@ -669,6 +669,22 @@ public class PlayerService extends Service {
         return 0;
     }
 
+    /** قيمة قفز أزرار الإشعار المخصصة بالثواني (الافتراضي 60). */
+    public static int minStepOf(android.content.Context c) {
+        int v = c.getSharedPreferences(PREFS, MODE_PRIVATE).getInt("min_step", 60);
+        return Math.max(1, Math.min(3600, v));
+    }
+
+    private int minStepSec() {
+        return minStepOf(this);
+    }
+
+    /** نص عربي للقفز: ثانية/دقيقة/دقائق حسب القيمة. */
+    public static String stepLabel(int sec) {
+        if (sec % 60 == 0) return ltr(String.valueOf(sec / 60)) + (sec / 60 == 1 ? " دقيقة" : " د");
+        return ltr(String.valueOf(sec)) + " ثانية";
+    }
+
     private int skipSec() {
         int v = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("skip", 10);
         return (v < 5 || v > 60) ? 10 : v;
@@ -713,7 +729,7 @@ public class PlayerService extends Service {
         }
 
         private int thick() {
-            return Math.max(1, Math.min(12, getSharedPreferences(PREFS, MODE_PRIVATE).getInt("mini_seek_th", 3)));
+            return Math.max(1, Math.min(12, getSharedPreferences(PREFS, MODE_PRIVATE).getInt("mini_seek_th", 6)));
         }
 
         @Override
@@ -726,9 +742,9 @@ public class PlayerService extends Service {
             c.drawRect(0, h - th, w, h, pt);
             pt.setColor(0xFF00BFA5);
             c.drawRect(0, h - th, w * f, h, pt);
+            pt.setColor(Color.WHITE);
+            c.drawCircle(w * f, h - th / 2f, dpx(drag ? 11 : 7), pt);
             if (drag) {
-                pt.setColor(Color.WHITE);
-                c.drawCircle(w * f, h - th / 2f, dpx(7), pt);
                 String s = fmt((int) (f * dur)) + " / " + fmt(dur);
                 pt.setTextSize(dpx(11));
                 pt.setTextAlign(android.graphics.Paint.Align.CENTER);
@@ -746,6 +762,7 @@ public class PlayerService extends Service {
             float f = Math.max(0f, Math.min(1f, e.getX() / getWidth()));
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    getParent().requestDisallowInterceptTouchEvent(true);
                     ui.removeCallbacks(hideMiniCtl);
                     drag = true;
                     frac = f;
@@ -1188,7 +1205,7 @@ public class PlayerService extends Service {
         MiniSeek seekBar = new MiniSeek(this);
         miniSeek = seekBar;
         FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dpx(30));
+                ViewGroup.LayoutParams.MATCH_PARENT, dpx(48));
         sl.gravity = Gravity.BOTTOM;
         sl.rightMargin = dpx(24); // يترك مقبض تغيير الحجم
         root.addView(seekBar, sl);
@@ -1830,8 +1847,9 @@ public class PlayerService extends Service {
             big.setViewVisibility(R.id.n_minrow, View.GONE);
         } else {
             big.setViewVisibility(R.id.n_minrow, View.VISIBLE);
-            big.setTextViewText(R.id.n_m_back, ltr("\u22121") + " دقيقة");
-            big.setTextViewText(R.id.n_m_fwd, ltr("+1") + " دقيقة");
+            int ms = minStepSec();
+            big.setTextViewText(R.id.n_m_back, ltr("\u2212") + stepLabel(ms));
+            big.setTextViewText(R.id.n_m_fwd, ltr("+") + stepLabel(ms));
             big.setOnClickPendingIntent(R.id.n_m_back, pi(A_MINB));
             big.setOnClickPendingIntent(R.id.n_m_fwd, pi(A_MINF));
         }
