@@ -53,8 +53,8 @@ public class PlayerService extends Service {
     public static final String A_TOGGLE = "com.example.ytbg.TOGGLE";
     public static final String A_REW = "com.example.ytbg.REW";
     public static final String A_FWD = "com.example.ytbg.FWD";
-    public static final String A_REWM = "com.example.ytbg.REWM"; // −1 دقيقة
-    public static final String A_FWDM = "com.example.ytbg.FWDM"; // +1 دقيقة
+    public static final String A_SEEKF = "com.example.ytbg.SEEKF"; // قفز بالنقر على جزء من شريط الإشعار
+    private static final int SEG = 20;
     public static final String A_STOP = "com.example.ytbg.STOP";
     public static final String A_VIDEO = "com.example.ytbg.VIDEO";
     public static final String A_SEEK = "com.example.ytbg.SEEK";
@@ -592,10 +592,10 @@ public class PlayerService extends Service {
                     js("player && player.seekTo(Math.max(0,player.getCurrentTime()-" + skipSec() + "),true)");
                 } else if (a.equals(A_FWD)) {
                     js("player && player.seekTo(player.getCurrentTime()+" + skipSec() + ",true)");
-                } else if (a.equals(A_REWM)) {
-                    js("player && player.seekTo(Math.max(0,player.getCurrentTime()-60),true)");
-                } else if (a.equals(A_FWDM)) {
-                    js("player && player.seekTo(player.getCurrentTime()+60,true)");
+                } else if (a.equals(A_SEEKF)) {
+                    int idx = Math.max(0, Math.min(SEG - 1, i.getIntExtra(EXTRA_VALUE, 0)));
+                    int sec = (int) ((long) (dur / 1000) * idx / SEG);
+                    js("player && player.seekTo(" + sec + ",true)");
                 }
                 break;
         }
@@ -1695,18 +1695,21 @@ public class PlayerService extends Service {
         big.setOnClickPendingIntent(R.id.n_c_ff, pi(A_FWD));
         big.setOnClickPendingIntent(R.id.n_c_video, pi(A_VIDEO));
         big.setOnClickPendingIntent(R.id.n_c_close, pi(A_STOP));
-        // شريط التقدّم (للعرض فقط: أندرويد لا يسمح بالسحب في الإشعارات المخصّصة) وقفزات الدقيقة
+        // شريط مقسّم إلى 20 جزءًا: النقر على جزء ينقل الفيديو إليه (أندرويد لا يسمح بالسحب في هذا الإشعار)
         int dSec = dur / 1000, pSec = Math.max(0, Math.min(pos / 1000, dSec));
         if (dSec > 0) {
-            big.setViewVisibility(R.id.n_prog, View.VISIBLE);
-            big.setProgressBar(R.id.n_prog, dSec, pSec, false);
+            big.setViewVisibility(R.id.n_seg, View.VISIBLE);
+            int filled = (int) Math.round((double) pSec / dSec * SEG);
+            for (int k = 0; k < SEG; k++) {
+                int vid = getResources().getIdentifier("n_s" + k, "id", getPackageName());
+                big.setInt(vid, "setBackgroundColor", k < filled ? 0xFF00897B : 0xFF9E9E9E);
+                Intent si = new Intent(this, PlayerService.class).setAction(A_SEEKF).putExtra(EXTRA_VALUE, k);
+                big.setOnClickPendingIntent(vid, PendingIntent.getService(this, 5000 + k, si,
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            }
             big.setViewVisibility(R.id.n_time, View.VISIBLE);
             big.setTextViewText(R.id.n_time, fmt(pos) + " / " + fmt(dur));
         }
-        big.setTextViewText(R.id.n_m_rew, ltr("\u2212") + "1 \u062F\u0642\u064A\u0642\u0629");
-        big.setTextViewText(R.id.n_m_ff, ltr("+") + "1 \u062F\u0642\u064A\u0642\u0629");
-        big.setOnClickPendingIntent(R.id.n_m_rew, pi(A_REWM));
-        big.setOnClickPendingIntent(R.id.n_m_ff, pi(A_FWDM));
 
         small.setTextViewText(R.id.s_title, title);
         small.setTextViewText(R.id.s_text, text);
