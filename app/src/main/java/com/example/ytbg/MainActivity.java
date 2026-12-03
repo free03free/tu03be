@@ -1720,6 +1720,14 @@ public class MainActivity extends Activity {
                 cnt.setText("القوالب المسجلة: 0 / " + VoiceTemplates.MAX_TPL);
             }), lp(MP, dp(40), 4));
         }
+        secYt.addView(text("وضع الصبيب الضعيف: يحدّ جودة الفيديو ليقلّ التقطيع", 13, cSub, false), lp(WC, WC, 12));
+        final TextView[][] lbChips = new TextView[1][];
+        lbChips[0] = chips(secYt, new String[]{"إيقاف", "ضعيف (240p)", "ضعيف جدًا (144p)", "تلقائي", "2G: تخزين مسبق"}, i -> {
+            prefs.edit().putInt("lowbw", i).apply();
+            styleChips(lbChips[0], i);
+        });
+        styleChips(lbChips[0], Math.max(0, Math.min(4, prefs.getInt("lowbw", 0))));
+        secYt.addView(text("يسري على الفيديو التالي أو بعد ثوانٍ في الصفحة المفتوحة. «2G»: 144p مع إيقاف مؤقت حتى يتجمّع نحو 30 ثانية ثم تشغيل بلا تقطيع (تتخلله وقفات انتظار)، وحجب الصور في التصفح لتوفير البيانات. «تلقائي» يعتمد على تقدير النظام لسرعة الشبكة، وهو تقدير وليس قياسًا فعليًا. للعودة إلى الجودة العادية بعد الإيقاف أعد فتح الفيديو.", 12, cSub, false), lp(WC, WC, 8));
         addSwitch(secYt, "وضع الأداء (للأجهزة البطيئة): يخفف الفحوصات الدورية", prefs.getBoolean("perf", false),
                 (cb, on) -> prefs.edit().putBoolean("perf", on).apply());
         secYt.addView(text(deviceInfo(), 12, cSub, false), lp(WC, WC, 8));

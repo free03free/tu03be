@@ -1609,6 +1609,27 @@ public class BrowserActivity extends Activity {
             + "e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();"
             + "location.href='ytbgplay://play/'+m[1]+(l?'?list='+l[1]:'');},true);})(%ON%);";
 
+    private static final String LQ_JS =
+            "(function(L,P){var w=window;w.__lbL=L;w.__lbP=P;if(w.__lbI)return;w.__lbI=1;"
+            + "function f(){var q=w.__lbL;var p=document.getElementById('movie_player');"
+            + "if(q&&p&&p.setPlaybackQualityRange){try{p.setPlaybackQualityRange(q,q);}catch(e){}try{p.setPlaybackQuality(q);}catch(e){}}"
+            + "var v=document.querySelector('video');if(!w.__lbP||!v||!(v.duration>0))return;"
+            + "var a=0,n=Date.now(),i;for(i=0;i<v.buffered.length;i++){if(v.buffered.start(i)<=v.currentTime+0.5&&v.buffered.end(i)>=v.currentTime)a=v.buffered.end(i)-v.currentTime;}"
+            + "var full=v.buffered.length&&v.buffered.end(v.buffered.length-1)>=v.duration-1;"
+            + "if(w.__lbW){if(!v.paused&&n-w.__lbT>1500){w.__lbW=0;w.__lbG=n+15000;}"
+            + "else if(a>=30||full){w.__lbW=0;var r=v.play();if(r&&r.catch)r.catch(function(){});}}"
+            + "else if(!v.paused&&(v.readyState<3||a<3)&&n>(w.__lbG||0)){w.__lbW=1;w.__lbT=n;v.pause();}}"
+            + "setInterval(f,1000);f();})('%Q%',%P%);";
+
+    /** يطبّق سقف الجودة (الصبيب الضعيف) على مشغّل الصفحة، ويحجب الصور في وضع 2G. */
+    private void applyLowBw() {
+        if (web == null) return;
+        int l = LowBw.level(this);
+        web.getSettings().setBlockNetworkImage(l >= 3);
+        web.evaluateJavascript(LQ_JS.replace("%Q%", l == 0 ? "" : LowBw.quality(l))
+                .replace("%P%", l >= 3 ? "true" : "false"), null);
+    }
+
     private boolean directOn() {
         return getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getBoolean("mini_direct", false)
                 && android.provider.Settings.canDrawOverlays(this);
@@ -2067,6 +2088,7 @@ public class BrowserActivity extends Activity {
                 .replace("%C%", FontPrefs.capColor(this)).replace("%B%", FontPrefs.capBg(this)), null);
         applyNoAutoCc();
         applyDirect();
+        applyLowBw();
         web.evaluateJavascript(SCALE_JS.replace("%T%", String.valueOf(p)).replace("%M%", String.valueOf(FontPrefs.metaPct(this))), null);
         web.evaluateJavascript(TITLE_JS.replace("%L%", l).replace("%W%", w).replace("%F%", f).replace("%B%", b), null);
     }

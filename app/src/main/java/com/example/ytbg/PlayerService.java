@@ -222,6 +222,19 @@ public class PlayerService extends Service {
             + "var d=e.data;if(typeof d==='string'&&/^ytbgA:(ok|suspended|noctx|err|novideo)$/.test(d))window.__vcState=d.slice(6);});"
             // منع ظهور الترجمة (CC) تلقائيًا: يوتيوب يفعّلها من تفضيلات الحساب/الجلسة، فنُطفئها عند كل فيديو جديد
             + "var lastVid='',ccIv=null;"
+            // سقف الجودة للصبيب الضعيف: 0 = بلا سقف، وإلا tiny/small ويُعاد تطبيقه لأن يوتيوب قد يتجاهله
+            + "var LQ='__LQ__';"
+            + "function lq(){if(!LQ||!player)return;try{player.setPlaybackQualityRange(LQ,LQ);}catch(x){}"
+            + "try{player.setPlaybackQuality(LQ);}catch(x){}}"
+            + "setInterval(lq,3000);"
+            // وضع 2G: تخزين مسبق. نوقف عند نفاد المخزّن ونستأنف حين يتجمّع نحو 30 ثانية، بدل التقطيع المستمر
+            + "var PB=__PB__,pbW=0,pbT=0,pbG=0;"
+            + "function pb(){if(!PB||!player)return;try{var d=player.getDuration(),c=player.getCurrentTime();"
+            + "if(!(d>0))return;var f=player.getVideoLoadedFraction(),a=f*d-c,s=player.getPlayerState(),n=Date.now();"
+            + "if(pbW){if(s===1&&n-pbT>1500){pbW=0;pbG=n+15000;}"
+            + "else if(a>=30||f>=0.995){pbW=0;player.playVideo();}}"
+            + "else if((s===3||(s===1&&a<3))&&n>pbG){pbW=1;pbT=n;player.pauseVideo();}}catch(x){}}"
+            + "setInterval(pb,1000);"
             + "function nocc(){if(!__NOCC__||!player)return;"
             + "try{player.unloadModule('captions');}catch(x){}"
             + "try{player.setOption('captions','track',{});}catch(x){}}"
@@ -232,12 +245,12 @@ public class PlayerService extends Service {
             + "function onYouTubeIframeAPIReady(){"
             + " player=new YT.Player('p',{width:'100%',height:'100%',__VID__"
             + " playerVars:{__LIST__autoplay:1,playsinline:1,controls:0,fs:0,rel:0,iv_load_policy:3,cc_load_policy:0,start:__START__,origin:'https://example.com'},"
-            + " events:{onReady:function(e){var t=e.target;ccBurst();"
+            + " events:{onReady:function(e){var t=e.target;ccBurst();lq();"
             + " if(__LP__){try{t.setLoop(true);}catch(x){}}"
             + " if(__SH__){try{t.setShuffle(true);}catch(x){}}"
             + " t.playVideo();"
             + " if(__RESH__){setTimeout(function(){try{t.playVideoAt(0);}catch(x){}},800);}},"
-            + " onStateChange:function(e){lastState=e.data;ccCheck();},"
+            + " onStateChange:function(e){lastState=e.data;ccCheck();lq();},"
             + " onError:function(e){lastError=e.data;}}});"
             + "}"
             + "</script></body></html>";
@@ -1379,6 +1392,8 @@ public class PlayerService extends Service {
                 .replace("__LP__", String.valueOf(listLoop))
                 .replace("__SH__", String.valueOf(listShuffle))
                 .replace("__RESH__", String.valueOf(listShuffle && id == null))
+                .replace("__PB__", String.valueOf(LowBw.level(this) >= 3))
+                .replace("__LQ__", LowBw.level(this) == 0 ? "" : LowBw.quality(LowBw.level(this)))
                 .replace("__NOCC__", String.valueOf(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("cap_noauto", true)));
         // عزل الكلام في الخلفية: نحقن سكربت الصوت داخل إطار مشغّل يوتيوب نفسه (لا يمكن الوصول إليه من الصفحة الأم)
         try {
