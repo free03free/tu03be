@@ -1610,16 +1610,16 @@ public class BrowserActivity extends Activity {
             + "location.href='ytbgplay://play/'+m[1]+(l?'?list='+l[1]:'');},true);})(%ON%);";
 
     private static final String LQ_JS =
-            "(function(L,P){var w=window;w.__lbL=L;w.__lbP=P;if(w.__lbI)return;w.__lbI=1;"
+            "(function(L,P,B){var w=window;w.__lbL=L;w.__lbP=P;w.__lbB=B;if(w.__lbI)return;w.__lbI=1;"
             + "function f(){var q=w.__lbL;var p=document.getElementById('movie_player');"
             + "if(q&&p&&p.setPlaybackQualityRange){try{p.setPlaybackQualityRange(q,q);}catch(e){}try{p.setPlaybackQuality(q);}catch(e){}}"
             + "var v=document.querySelector('video');if(!w.__lbP||!v||!(v.duration>0))return;"
             + "var a=0,n=Date.now(),i;for(i=0;i<v.buffered.length;i++){if(v.buffered.start(i)<=v.currentTime+0.5&&v.buffered.end(i)>=v.currentTime)a=v.buffered.end(i)-v.currentTime;}"
             + "var full=v.buffered.length&&v.buffered.end(v.buffered.length-1)>=v.duration-1;"
             + "if(w.__lbW){if(!v.paused&&n-w.__lbT>1500){w.__lbW=0;w.__lbG=n+15000;}"
-            + "else if(a>=30||full){w.__lbW=0;var r=v.play();if(r&&r.catch)r.catch(function(){});}}"
+            + "else if(a>=w.__lbB||full){w.__lbW=0;var r=v.play();if(r&&r.catch)r.catch(function(){});}}"
             + "else if(!v.paused&&(v.readyState<3||a<3)&&n>(w.__lbG||0)){w.__lbW=1;w.__lbT=n;v.pause();}}"
-            + "setInterval(f,1000);f();})('%Q%',%P%);";
+            + "setInterval(f,1000);f();})('%Q%',%P%,%B%);";
 
     /** يطبّق سقف الجودة (الصبيب الضعيف) على مشغّل الصفحة، ويحجب الصور في وضع 2G. */
     private void applyLowBw() {
@@ -1627,7 +1627,8 @@ public class BrowserActivity extends Activity {
         int l = LowBw.level(this);
         web.getSettings().setBlockNetworkImage(l >= 3);
         web.evaluateJavascript(LQ_JS.replace("%Q%", l == 0 ? "" : LowBw.quality(l))
-                .replace("%P%", l >= 3 ? "true" : "false"), null);
+                .replace("%P%", l >= 3 ? "true" : "false")
+                .replace("%B%", String.valueOf(LowBw.bufSecs(this))), null);
     }
 
     private boolean directOn() {
@@ -2221,6 +2222,7 @@ public class BrowserActivity extends Activity {
         headBtn = iconBtn("\uD83C\uDFA7", fg, v -> playBackground());
         headBtn.setAlpha(0.35f);
         top.addView(headBtn, new LinearLayout.LayoutParams(dp(44), dp(48)));
+        top.addView(iconBtn("\u2B07", fg, v -> openInYoutubeApp()), new LinearLayout.LayoutParams(dp(44), dp(48)));
         micTop = iconBtn("\uD83C\uDF99", fg, v -> toggleTopMic());
         micTop.setVisibility(micFromLaunch() ? View.VISIBLE : View.GONE);
         top.addView(micTop, new LinearLayout.LayoutParams(dp(44), dp(48)));
@@ -3210,6 +3212,22 @@ public class BrowserActivity extends Activity {
     }
 
     /** يبدأ التشغيل في الخلفية للصفحة المفتوحة: فيديو، قائمة تشغيل، أو قناة. */
+    /** يفتح الفيديو الحالي في تطبيق يوتيوب الرسمي، حيث يتوفر زر «تنزيل» رسميًا إن كان متاحًا للحساب. */
+    private void openInYoutubeApp() {
+        String url = web == null ? null : web.getUrl();
+        String id = PlayerService.parseVideoId(url);
+        if (id == null) {
+            toast("افتح فيديو أولًا");
+            return;
+        }
+        Uri u = Uri.parse("https://www.youtube.com/watch?v=" + id);
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, u).setPackage("com.google.android.youtube"));
+        } catch (Exception e) {
+            toast("تطبيق يوتيوب الرسمي غير مثبّت");
+        }
+    }
+
     private void playBackground() {
         final String url = web.getUrl();
         if (url == null) {

@@ -1727,6 +1727,15 @@ public class MainActivity extends Activity {
             styleChips(lbChips[0], i);
         });
         styleChips(lbChips[0], Math.max(0, Math.min(4, prefs.getInt("lowbw", 0))));
+        secYt.addView(text("مدة التخزين المسبق في وضع 2G:", 13, cSub, false), lp(WC, WC, 8));
+        final int[] bufVals = {15, 30, 60};
+        final TextView[][] bufChips = new TextView[1][];
+        bufChips[0] = chips(secYt, new String[]{"15 ثانية", "30 ثانية", "60 ثانية"}, i -> {
+            prefs.edit().putInt("lowbw_buf", bufVals[i]).apply();
+            styleChips(bufChips[0], i);
+        });
+        int curBuf = prefs.getInt("lowbw_buf", 30);
+        styleChips(bufChips[0], curBuf == 15 ? 0 : curBuf == 60 ? 2 : 1);
         secYt.addView(text("يسري على الفيديو التالي أو بعد ثوانٍ في الصفحة المفتوحة. «2G»: 144p مع إيقاف مؤقت حتى يتجمّع نحو 30 ثانية ثم تشغيل بلا تقطيع (تتخلله وقفات انتظار)، وحجب الصور في التصفح لتوفير البيانات. «تلقائي» يعتمد على تقدير النظام لسرعة الشبكة، وهو تقدير وليس قياسًا فعليًا. للعودة إلى الجودة العادية بعد الإيقاف أعد فتح الفيديو.", 12, cSub, false), lp(WC, WC, 8));
         addSwitch(secYt, "وضع الأداء (للأجهزة البطيئة): يخفف الفحوصات الدورية", prefs.getBoolean("perf", false),
                 (cb, on) -> prefs.edit().putBoolean("perf", on).apply());

@@ -17,6 +17,12 @@ public final class LowBw {
         return c.getSharedPreferences(PlayerService.PREFS, Context.MODE_PRIVATE).getInt("lowbw", 0);
     }
 
+    /** مدة التخزين المسبق بالثواني في وضع 2G (15 أو 30 أو 60). */
+    public static int bufSecs(Context c) {
+        int v = c.getSharedPreferences(PlayerService.PREFS, Context.MODE_PRIVATE).getInt("lowbw_buf", 30);
+        return (v == 15 || v == 60) ? v : 30;
+    }
+
     public static int level(Context c) {
         int p = pref(c);
         if (p == 4) return 3;

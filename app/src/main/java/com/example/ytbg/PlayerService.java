@@ -228,11 +228,11 @@ public class PlayerService extends Service {
             + "try{player.setPlaybackQuality(LQ);}catch(x){}}"
             + "setInterval(lq,3000);"
             // وضع 2G: تخزين مسبق. نوقف عند نفاد المخزّن ونستأنف حين يتجمّع نحو 30 ثانية، بدل التقطيع المستمر
-            + "var PB=__PB__,pbW=0,pbT=0,pbG=0;"
+            + "var PB=__PB__,BUF=__BUF__,pbW=0,pbT=0,pbG=0;"
             + "function pb(){if(!PB||!player)return;try{var d=player.getDuration(),c=player.getCurrentTime();"
             + "if(!(d>0))return;var f=player.getVideoLoadedFraction(),a=f*d-c,s=player.getPlayerState(),n=Date.now();"
             + "if(pbW){if(s===1&&n-pbT>1500){pbW=0;pbG=n+15000;}"
-            + "else if(a>=30||f>=0.995){pbW=0;player.playVideo();}}"
+            + "else if(a>=BUF||f>=0.995){pbW=0;player.playVideo();}}"
             + "else if((s===3||(s===1&&a<3))&&n>pbG){pbW=1;pbT=n;player.pauseVideo();}}catch(x){}}"
             + "setInterval(pb,1000);"
             + "function nocc(){if(!__NOCC__||!player)return;"
@@ -1392,6 +1392,7 @@ public class PlayerService extends Service {
                 .replace("__LP__", String.valueOf(listLoop))
                 .replace("__SH__", String.valueOf(listShuffle))
                 .replace("__RESH__", String.valueOf(listShuffle && id == null))
+                .replace("__BUF__", String.valueOf(LowBw.bufSecs(this)))
                 .replace("__PB__", String.valueOf(LowBw.level(this) >= 3))
                 .replace("__LQ__", LowBw.level(this) == 0 ? "" : LowBw.quality(LowBw.level(this)))
                 .replace("__NOCC__", String.valueOf(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("cap_noauto", true)));
