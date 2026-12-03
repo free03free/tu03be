@@ -219,6 +219,11 @@ final class AppUpdater {
         long cur = installedCode(ctx);
         if (r.code > 0) {
             r.newer = r.code > cur;
+            // versionCode ثابت بين بناءات nightly، فعند التساوي نقارن رقم nightly-N في الاسم
+            if (!r.newer && r.code == cur) {
+                int rn = nightlyNo(r.name), ln = nightlyNo(installedName(ctx));
+                r.newer = rn >= 0 && ln >= 0 && rn > ln;
+            }
         } else {
             r.newer = newerName(r.name, installedName(ctx));
         }
@@ -236,6 +241,16 @@ final class AppUpdater {
             return null;
         }
         return out;
+    }
+
+    private static int nightlyNo(String s) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("nightly-(\\d+)").matcher(s == null ? "" : s);
+        if (!m.find()) return -1;
+        try {
+            return Integer.parseInt(m.group(1));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     private static boolean newerName(String remote, String local) {
