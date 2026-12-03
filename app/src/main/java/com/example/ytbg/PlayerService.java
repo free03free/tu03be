@@ -742,9 +742,9 @@ public class PlayerService extends Service {
             c.drawRect(0, h - th, w, h, pt);
             pt.setColor(0xFF00BFA5);
             c.drawRect(0, h - th, w * f, h, pt);
-            pt.setColor(Color.WHITE);
-            c.drawCircle(w * f, h - th / 2f, dpx(drag ? 11 : 7), pt);
             if (drag) {
+                pt.setColor(Color.WHITE);
+                c.drawCircle(w * f, h - th / 2f, dpx(9), pt);
                 String s = fmt((int) (f * dur)) + " / " + fmt(dur);
                 pt.setTextSize(dpx(11));
                 pt.setTextAlign(android.graphics.Paint.Align.CENTER);
