@@ -1790,8 +1790,6 @@ public class MainActivity extends Activity {
                     .setNegativeButton("إلغاء", null).show();
         });
         secYt.addView(segBtn, lp(WC, WC, 8));
-        addSwitch(secYt, "إشعار وسائط نظامي: شريط تقدّم قابل للسحب (أندرويد 13+ فقط، يستبدل الإشعار المخصص)", prefs.getBoolean("media_notif", false),
-                (cb, on) -> prefs.edit().putBoolean("media_notif", on).apply());
         secYt.addView(text(deviceInfo(), 12, cSub, false), lp(WC, WC, 8));
         secYt.addView(text("يُخفي أقسام Shorts وتبويبها، ويرجع تلقائيًا إن فُتح رابط Shorts. يتغير شكل يوتيوب أحيانًا فقد يظهر بعضها.", 12, cSub, false), lp(WC, WC, 8));
         secYt.addView(button("فتح الاشتراكات المحلية والسجل", cChip, cText, 13,

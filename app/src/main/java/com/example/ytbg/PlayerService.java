@@ -1840,9 +1840,6 @@ public class PlayerService extends Service {
         small.setOnClickPendingIntent(R.id.s_play, pi(A_TOGGLE));
         small.setOnClickPendingIntent(R.id.s_ff, pi(A_FWD));
 
-        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("media_notif", false) && remote != null) {
-            return buildMedia(pl, oi, text, sub);
-        }
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW);
         return nb
                 .setSmallIcon(R.drawable.ic_stat)
@@ -1857,32 +1854,6 @@ public class PlayerService extends Service {
                 .setStyle(new Notification.DecoratedCustomViewStyle())
                 .setCustomContentView(small)
                 .setCustomBigContentView(big)
-                .build();
-    }
-
-    /** إشعار وسائط نظامي: شريط التقدّم فيه قابل للسحب (أندرويد 13+ في لوحة الوسائط وشاشة القفل). */
-    private Notification buildMedia(boolean pl, PendingIntent oi, String text, String sub) {
-        Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW);
-        java.util.ArrayList<Integer> compact = new java.util.ArrayList<>();
-        int n = 0;
-        if (curList != null) { nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_n_prev), "السابق", pi(A_PREV)).build()); n++; }
-        nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_n_rew), "ترجيع", pi(A_REW)).build()); compact.add(n++);
-        nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, pl ? R.drawable.ic_n_pause : R.drawable.ic_n_play), pl ? "إيقاف" : "تشغيل", pi(A_TOGGLE)).build()); compact.add(n++);
-        nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_n_ff), "تقديم", pi(A_FWD)).build()); compact.add(n++);
-        if (curList != null) { nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_n_next), "التالي", pi(A_NEXT)).build()); n++; }
-        nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_n_close), "إغلاق", pi(A_STOP)).build());
-        int[] ci = new int[compact.size()];
-        for (int k = 0; k < ci.length; k++) ci[k] = compact.get(k);
-        return nb.setSmallIcon(R.drawable.ic_stat)
-                .setColor(0xFFE5384D)
-                .setContentTitle(title)
-                .setContentText(text)
-                .setSubText(sub)
-                .setContentIntent(oi)
-                .setOngoing(pl)
-                .setOnlyAlertOnce(true)
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setStyle(new Notification.MediaStyle().setMediaSession(remote.token()).setShowActionsInCompactView(ci))
                 .build();
     }
 
