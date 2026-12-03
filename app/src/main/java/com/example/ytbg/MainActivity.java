@@ -858,7 +858,16 @@ public class MainActivity extends Activity {
                 new android.app.AlertDialog.Builder(this).setTitle("تعذّر التحقق").setMessage(err)
                         .setPositiveButton("حسنًا", null).show();
             } else if (rel == null || !rel.newer) {
-                toast("أنت على أحدث إصدار" + (rel == null || rel.name.isEmpty() ? "" : " (" + rel.name + ")"));
+                if (rel != null && !rel.name.isEmpty() && !rel.name.equals(AppUpdater.installedName(this))) {
+                    // الأسماء مختلفة لكن الفحص لم يعدّه أحدث: نترك القرار للمستخدم
+                    new android.app.AlertDialog.Builder(this).setTitle("لا يبدو أن هناك تحديثًا")
+                            .setMessage("آخر إصدار منشور: " + rel.name + "\nالمثبَّت: " + AppUpdater.installedName(this)
+                                    + "\n\nيمكنك تنزيله وتثبيته يدويًا إن أردت.")
+                            .setPositiveButton("تنزيل على أي حال", (d, w) -> startUpdateDownload(rel))
+                            .setNegativeButton("إغلاق", null).show();
+                } else {
+                    toast("أنت على أحدث إصدار" + (rel == null || rel.name.isEmpty() ? "" : " (" + rel.name + ")"));
+                }
             } else {
                 showUpdateFound(rel);
             }

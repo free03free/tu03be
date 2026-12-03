@@ -261,7 +261,9 @@ final class AppUpdater {
             int x = i < a.length ? a[i] : 0, y = i < b.length ? b[i] : 0;
             if (x != y) return x > y;
         }
-        return false;
+        // الأرقام متطابقة (مثل 7.6): نقارن رقم nightly-N
+        int rn = nightlyNo(remote), ln = nightlyNo(local);
+        return rn >= 0 && ln >= 0 && rn > ln;
     }
 
     // ---------- التنزيل والتحقق ----------
