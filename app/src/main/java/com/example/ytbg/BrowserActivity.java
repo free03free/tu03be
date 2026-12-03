@@ -47,6 +47,10 @@ public class BrowserActivity extends Activity {
     private ProgressBar progress;
     private LinearLayout strip;
     private TextView stripTitle, stripToggle;
+    private LinearLayout seekRow;           // شريط سحب موضع الفيديو (أثناء التشغيل في الخلفية)
+    private android.widget.SeekBar seekBar;
+    private TextView seekCur, seekTot;
+    private boolean seekDrag = false;
     private boolean dark;
     private Bundle savedWebState;
     private boolean lastHide;
@@ -2141,6 +2145,15 @@ public class BrowserActivity extends Activity {
                 stripTitle.setText(PlayerService.title);
                 stripToggle.setText(PlayerService.playingNow ? "\u275A\u275A" : "\u25B6");
             }
+            int dSec = PlayerService.dur / 1000;
+            boolean showSeek = act && dSec > 0;
+            seekRow.setVisibility(showSeek ? View.VISIBLE : View.GONE);
+            if (showSeek && !seekDrag) {
+                seekBar.setMax(dSec);
+                seekBar.setProgress(Math.min(dSec, PlayerService.pos / 1000));
+                seekCur.setText(PlayerService.fmt(PlayerService.pos));
+                seekTot.setText(PlayerService.fmt(PlayerService.dur));
+            }
             updatePage();
             ensureRemote();
             ensureVoice();
@@ -2259,6 +2272,44 @@ public class BrowserActivity extends Activity {
                 new Intent(this, PlayerService.class).setAction(PlayerService.A_STOP))),
                 new LinearLayout.LayoutParams(dp(44), dp(44)));
         root.addView(strip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
+
+        // ===== شريط سحب الموضع تحت شريط التشغيل =====
+        seekRow = new LinearLayout(this);
+        seekRow.setOrientation(LinearLayout.HORIZONTAL);
+        seekRow.setGravity(Gravity.CENTER_VERTICAL);
+        seekRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        seekRow.setBackgroundColor(dark ? 0xFF303030 : 0xFFF2F2F2);
+        seekRow.setPadding(dp(14), 0, dp(14), dp(4));
+        seekRow.setVisibility(View.GONE);
+        seekCur = label("0:00", 12, sub, false);
+        seekTot = label("0:00", 12, sub, false);
+        seekBar = new android.widget.SeekBar(this);
+        seekBar.setMax(1);
+        seekBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar sb, int p, boolean fromUser) {
+                if (fromUser) seekCur.setText(PlayerService.fmt(p * 1000));
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar sb) {
+                seekDrag = true;
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar sb) {
+                seekDrag = false;
+                if (PlayerService.active) {
+                    startService(new Intent(BrowserActivity.this, PlayerService.class)
+                            .setAction(PlayerService.A_SEEK)
+                            .putExtra(PlayerService.EXTRA_START, sb.getProgress()));
+                }
+            }
+        });
+        seekRow.addView(seekCur, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        seekRow.addView(seekBar, new LinearLayout.LayoutParams(0, dp(32), 1f));
+        seekRow.addView(seekTot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(seekRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         setContentView(root);
         lastHide = hideShorts();

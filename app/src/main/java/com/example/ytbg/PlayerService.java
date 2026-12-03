@@ -53,6 +53,8 @@ public class PlayerService extends Service {
     public static final String A_TOGGLE = "com.example.ytbg.TOGGLE";
     public static final String A_REW = "com.example.ytbg.REW";
     public static final String A_FWD = "com.example.ytbg.FWD";
+    public static final String A_REWM = "com.example.ytbg.REWM"; // −1 دقيقة
+    public static final String A_FWDM = "com.example.ytbg.FWDM"; // +1 دقيقة
     public static final String A_STOP = "com.example.ytbg.STOP";
     public static final String A_VIDEO = "com.example.ytbg.VIDEO";
     public static final String A_SEEK = "com.example.ytbg.SEEK";
@@ -590,6 +592,10 @@ public class PlayerService extends Service {
                     js("player && player.seekTo(Math.max(0,player.getCurrentTime()-" + skipSec() + "),true)");
                 } else if (a.equals(A_FWD)) {
                     js("player && player.seekTo(player.getCurrentTime()+" + skipSec() + ",true)");
+                } else if (a.equals(A_REWM)) {
+                    js("player && player.seekTo(Math.max(0,player.getCurrentTime()-60),true)");
+                } else if (a.equals(A_FWDM)) {
+                    js("player && player.seekTo(player.getCurrentTime()+60,true)");
                 }
                 break;
         }
@@ -1689,6 +1695,18 @@ public class PlayerService extends Service {
         big.setOnClickPendingIntent(R.id.n_c_ff, pi(A_FWD));
         big.setOnClickPendingIntent(R.id.n_c_video, pi(A_VIDEO));
         big.setOnClickPendingIntent(R.id.n_c_close, pi(A_STOP));
+        // شريط التقدّم (للعرض فقط: أندرويد لا يسمح بالسحب في الإشعارات المخصّصة) وقفزات الدقيقة
+        int dSec = dur / 1000, pSec = Math.max(0, Math.min(pos / 1000, dSec));
+        if (dSec > 0) {
+            big.setViewVisibility(R.id.n_prog, View.VISIBLE);
+            big.setProgressBar(R.id.n_prog, dSec, pSec, false);
+            big.setViewVisibility(R.id.n_time, View.VISIBLE);
+            big.setTextViewText(R.id.n_time, fmt(pos) + " / " + fmt(dur));
+        }
+        big.setTextViewText(R.id.n_m_rew, ltr("\u2212") + "1 \u062F\u0642\u064A\u0642\u0629");
+        big.setTextViewText(R.id.n_m_ff, ltr("+") + "1 \u062F\u0642\u064A\u0642\u0629");
+        big.setOnClickPendingIntent(R.id.n_m_rew, pi(A_REWM));
+        big.setOnClickPendingIntent(R.id.n_m_ff, pi(A_FWDM));
 
         small.setTextViewText(R.id.s_title, title);
         small.setTextViewText(R.id.s_text, text);
