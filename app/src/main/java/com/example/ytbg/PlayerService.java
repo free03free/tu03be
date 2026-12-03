@@ -1808,8 +1808,8 @@ public class PlayerService extends Service {
         int dSec = dur / 1000, pSec = Math.max(0, Math.min(pos / 1000, dSec));
         if (dSec > 0) {
             int sg = segCount();
-            big.setViewVisibility(R.id.n_seg, View.VISIBLE);
-            int filled = (int) Math.round((double) pSec / dSec * sg);
+            big.setViewVisibility(R.id.n_barwrap, View.VISIBLE);
+            big.setProgressBar(R.id.n_bar, 1000, (int) ((long) pSec * 1000L / dSec), false);
             for (int k = 0; k < 60; k++) {
                 int vid = getResources().getIdentifier("n_s" + k, "id", getPackageName());
                 if (k >= sg) {
@@ -1817,7 +1817,6 @@ public class PlayerService extends Service {
                     continue;
                 }
                 big.setViewVisibility(vid, View.VISIBLE);
-                big.setInt(vid, "setBackgroundColor", k < filled ? 0xFF00897B : 0xFF9E9E9E);
                 Intent si = new Intent(this, PlayerService.class).setAction(A_SEEKF).putExtra(EXTRA_VALUE, k);
                 big.setOnClickPendingIntent(vid, PendingIntent.getService(this, 5000 + k, si,
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));

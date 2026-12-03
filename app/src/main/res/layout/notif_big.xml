@@ -20,14 +20,31 @@
         android:layout_height="wrap_content"
         android:singleLine="true"
         android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+    <FrameLayout
+        android:id="@+id/n_barwrap"
+        android:layout_width="match_parent"
+        android:layout_height="14dp"
+        android:layout_marginTop="6dp"
+        android:layoutDirection="ltr"
+        android:visibility="gone">
+        <ProgressBar
+            android:id="@+id/n_bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="14dp"
+            android:minHeight="14dp"
+            android:maxHeight="14dp"
+            android:max="1000"
+            android:progress="0"
+            android:indeterminate="false"
+            android:progressDrawable="@drawable/n_bar_bg" />
     <LinearLayout
         android:id="@+id/n_seg"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_height="14dp"
         android:layoutDirection="ltr"
         android:orientation="horizontal"
-        android:visibility="gone">
+        android:visibility="visible">
         <View
             android:id="@+id/n_s0"
             android:layout_width="0dp"
@@ -389,6 +406,7 @@
             android:layout_weight="1"
             android:visibility="gone" />
     </LinearLayout>
+    </FrameLayout>
     <TextView
         android:id="@+id/n_time"
         android:layout_width="match_parent"
