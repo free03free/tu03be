@@ -18,11 +18,17 @@ final class RemoteControl {
             LIKE = 13, DISLIKE = 14, SPEED_TOGGLE = 15;
 
     interface OnCmd { void run(int cmd); }
+    interface OnSeek { void run(long posMs); }
+
+    private OnSeek seekCb;
+    void setSeekListener(OnSeek s) { seekCb = s; }
+    MediaSession.Token token() { return ms.getSessionToken(); }
 
     private static final long ACTIONS = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
             | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT
             | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_FAST_FORWARD
-            | PlaybackState.ACTION_REWIND | PlaybackState.ACTION_STOP;
+            | PlaybackState.ACTION_REWIND | PlaybackState.ACTION_STOP
+            | PlaybackState.ACTION_SEEK_TO;
 
     private final MediaSession ms;
     private boolean active = false;
@@ -44,6 +50,7 @@ final class RemoteControl {
             @Override public void onSkipToPrevious() { cb.run(PREV); }
             @Override public void onFastForward() { cb.run(FWD); }
             @Override public void onRewind() { cb.run(REW); }
+            @Override public void onSeekTo(long pos) { if (seekCb != null) seekCb.run(pos); }
         });
         setState(false, 0);
     }

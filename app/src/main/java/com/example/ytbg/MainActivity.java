@@ -1739,6 +1739,50 @@ public class MainActivity extends Activity {
         secYt.addView(text("يسري على الفيديو التالي أو بعد ثوانٍ في الصفحة المفتوحة. «2G»: 144p مع إيقاف مؤقت حتى يتجمّع نحو 30 ثانية ثم تشغيل بلا تقطيع (تتخلله وقفات انتظار)، وحجب الصور في التصفح لتوفير البيانات. «تلقائي» يعتمد على تقدير النظام لسرعة الشبكة، وهو تقدير وليس قياسًا فعليًا. للعودة إلى الجودة العادية بعد الإيقاف أعد فتح الفيديو.", 12, cSub, false), lp(WC, WC, 8));
         addSwitch(secYt, "وضع الأداء (للأجهزة البطيئة): يخفف الفحوصات الدورية", prefs.getBoolean("perf", false),
                 (cb, on) -> prefs.edit().putBoolean("perf", on).apply());
+        addSwitch(secYt, "إظهار شريط التقدّم القابل للسحب في نافذة الفيديو المصغّرة", prefs.getBoolean("mini_seek", true),
+                (cb, on) -> prefs.edit().putBoolean("mini_seek", on).apply());
+        final TextView thBtn = button("سماكة شريط النافذة المصغّرة: " + prefs.getInt("mini_seek_th", 3) + " (اضغط للتغيير)", cChip, cText, 14, v -> {
+            final android.widget.EditText et = new android.widget.EditText(this);
+            et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            et.setText(String.valueOf(prefs.getInt("mini_seek_th", 3)));
+            et.setSelectAllOnFocus(true);
+            new android.app.AlertDialog.Builder(this).setTitle("سماكة الشريط")
+                    .setMessage("أدخل رقمًا من 1 إلى 12 (الافتراضي 3). يزداد قليلًا أثناء السحب.")
+                    .setView(et)
+                    .setPositiveButton("حفظ", (d, w) -> {
+                        int n;
+                        try { n = Integer.parseInt(et.getText().toString().trim()); }
+                        catch (NumberFormatException e) { toast("رقم غير صالح"); return; }
+                        if (n < 1 || n > 12) { toast("الرقم يجب أن يكون بين 1 و 12"); return; }
+                        prefs.edit().putInt("mini_seek_th", n).apply();
+                        ((TextView) v).setText("سماكة شريط النافذة المصغّرة: " + n + " (اضغط للتغيير)");
+                    })
+                    .setNegativeButton("إلغاء", null).show();
+        });
+        secYt.addView(thBtn, lp(WC, WC, 8));
+        addSwitch(secYt, "إظهار أزرار «−1 دقيقة / +1 دقيقة» في الإشعار (مخفية افتراضيًا)", prefs.getBoolean("min_btns", false),
+                (cb, on) -> prefs.edit().putBoolean("min_btns", on).apply());
+        final TextView segBtn = button("دقة شريط الإشعار: " + prefs.getInt("seg_count", 20) + " جزءًا (اضغط للتغيير)", cChip, cText, 14, v -> {
+            final android.widget.EditText et = new android.widget.EditText(this);
+            et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            et.setText(String.valueOf(prefs.getInt("seg_count", 20)));
+            et.setSelectAllOnFocus(true);
+            new android.app.AlertDialog.Builder(this).setTitle("دقة شريط الإشعار")
+                    .setMessage("عدد الأجزاء القابلة للنقر، من 5 إلى 100. كلما زاد العدد زادت دقة القفز.")
+                    .setView(et)
+                    .setPositiveButton("حفظ", (d, w) -> {
+                        int n;
+                        try { n = Integer.parseInt(et.getText().toString().trim()); }
+                        catch (NumberFormatException e) { toast("رقم غير صالح"); return; }
+                        if (n < 5 || n > 100) { toast("الرقم يجب أن يكون بين 5 و 100"); return; }
+                        prefs.edit().putInt("seg_count", n).apply();
+                        ((TextView) v).setText("دقة شريط الإشعار: " + n + " جزءًا (اضغط للتغيير)");
+                    })
+                    .setNegativeButton("إلغاء", null).show();
+        });
+        secYt.addView(segBtn, lp(WC, WC, 8));
+        addSwitch(secYt, "إشعار وسائط نظامي: شريط تقدّم قابل للسحب (أندرويد 13+ فقط، يستبدل الإشعار المخصص)", prefs.getBoolean("media_notif", false),
+                (cb, on) -> prefs.edit().putBoolean("media_notif", on).apply());
         secYt.addView(text(deviceInfo(), 12, cSub, false), lp(WC, WC, 8));
         secYt.addView(text("يُخفي أقسام Shorts وتبويبها، ويرجع تلقائيًا إن فُتح رابط Shorts. يتغير شكل يوتيوب أحيانًا فقد يظهر بعضها.", 12, cSub, false), lp(WC, WC, 8));
         secYt.addView(button("فتح الاشتراكات المحلية والسجل", cChip, cText, 13,

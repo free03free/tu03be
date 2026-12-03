@@ -54,7 +54,13 @@ public class PlayerService extends Service {
     public static final String A_REW = "com.example.ytbg.REW";
     public static final String A_FWD = "com.example.ytbg.FWD";
     public static final String A_SEEKF = "com.example.ytbg.SEEKF"; // قفز بالنقر على جزء من شريط الإشعار
-    private static final int SEG = 20;
+    public static final String A_MINB = "com.example.ytbg.MINB"; // −1 دقيقة
+    public static final String A_MINF = "com.example.ytbg.MINF"; // +1 دقيقة
+    /** عدد أجزاء شريط الإشعار (يضبطه المستخدم من الإعدادات، 5 إلى 100). */
+    private int segCount() {
+        int v = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("seg_count", 20);
+        return Math.max(5, Math.min(100, v));
+    }
     public static final String A_STOP = "com.example.ytbg.STOP";
     public static final String A_VIDEO = "com.example.ytbg.VIDEO";
     public static final String A_SEEK = "com.example.ytbg.SEEK";
@@ -353,6 +359,14 @@ public class PlayerService extends Service {
         active = true;
         if (RemoteControl.enabled(this)) {
             remote = new RemoteControl(this, "ytbg-service", cmd -> ui.post(() -> onRemote(cmd)));
+            // سحب شريط التقدّم من لوحة وسائط النظام / شاشة القفل / السماعة
+            remote.setSeekListener(ms -> ui.post(() -> {
+                if (web == null) return;
+                js("player && player.seekTo(" + (Math.max(0, ms) / 1000) + ",true)");
+                pos = (int) Math.max(0, ms);
+                lastNotifyAt = 0;
+                refresh();
+            }));
         }
     }
 
@@ -592,9 +606,14 @@ public class PlayerService extends Service {
                     js("player && player.seekTo(Math.max(0,player.getCurrentTime()-" + skipSec() + "),true)");
                 } else if (a.equals(A_FWD)) {
                     js("player && player.seekTo(player.getCurrentTime()+" + skipSec() + ",true)");
+                } else if (a.equals(A_MINB)) {
+                    js("player && player.seekTo(Math.max(0,player.getCurrentTime()-60),true)");
+                } else if (a.equals(A_MINF)) {
+                    js("player && player.seekTo(player.getCurrentTime()+60,true)");
                 } else if (a.equals(A_SEEKF)) {
-                    int idx = Math.max(0, Math.min(SEG - 1, i.getIntExtra(EXTRA_VALUE, 0)));
-                    int sec = (int) ((long) (dur / 1000) * idx / SEG);
+                    int sg = segCount();
+                    int idx = Math.max(0, Math.min(sg - 1, i.getIntExtra(EXTRA_VALUE, 0)));
+                    int sec = (int) ((long) (dur / 1000) * idx / sg);
                     js("player && player.seekTo(" + sec + ",true)");
                 }
                 break;
@@ -672,6 +691,86 @@ public class PlayerService extends Service {
     private FrameLayout miniRoot;
     private WindowManager.LayoutParams miniLp;
     private View miniClose, miniGrip;
+    private MiniSeek miniSeek;
+
+    /** شريط تقدّم أسفل النافذة المصغّرة: خط رفيع دائم، واسحب عليه للتقديم والترجيع (يُنفَّذ عند رفع الإصبع). */
+    private class MiniSeek extends View {
+        boolean drag = false;
+        float frac = 0f;
+        final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        MiniSeek(android.content.Context c) { super(c); }
+
+        private float curFrac() {
+            if (drag) return frac;
+            int d = dur;
+            return d > 0 ? Math.max(0f, Math.min(1f, pos / (float) d)) : 0f;
+        }
+
+        private boolean shown() {
+            return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("mini_seek", true);
+        }
+
+        private int thick() {
+            return Math.max(1, Math.min(12, getSharedPreferences(PREFS, MODE_PRIVATE).getInt("mini_seek_th", 3)));
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            int w = getWidth(), h = getHeight();
+            if (dur <= 0 || w <= 0 || !shown()) return;
+            float f = curFrac();
+            int th = dpx(drag ? thick() + 4 : thick());
+            pt.setColor(0x88FFFFFF);
+            c.drawRect(0, h - th, w, h, pt);
+            pt.setColor(0xFF00BFA5);
+            c.drawRect(0, h - th, w * f, h, pt);
+            if (drag) {
+                pt.setColor(Color.WHITE);
+                c.drawCircle(w * f, h - th / 2f, dpx(7), pt);
+                String s = fmt((int) (f * dur)) + " / " + fmt(dur);
+                pt.setTextSize(dpx(11));
+                pt.setTextAlign(android.graphics.Paint.Align.CENTER);
+                float x = Math.max(dpx(40), Math.min(w - dpx(40), w * f));
+                pt.setColor(0xCC000000);
+                c.drawRect(x - dpx(42), h - th - dpx(20), x + dpx(42), h - th - dpx(3), pt);
+                pt.setColor(Color.WHITE);
+                c.drawText(s, x, h - th - dpx(7), pt);
+            }
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            if (dur <= 0 || getWidth() <= 0 || !shown()) return false;
+            float f = Math.max(0f, Math.min(1f, e.getX() / getWidth()));
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    ui.removeCallbacks(hideMiniCtl);
+                    drag = true;
+                    frac = f;
+                    invalidate();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    frac = f;
+                    invalidate();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    drag = false;
+                    int sec = (int) (f * (dur / 1000f));
+                    pos = sec * 1000;
+                    js("player && player.seekTo(" + sec + ",true)");
+                    invalidate();
+                    flashMiniCtl();
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    drag = false;
+                    invalidate();
+                    return true;
+                default:
+                    return true;
+            }
+        }
+    }
     // الفيديو "مركون": النافذة موجودة بحجم 1×1 بكسل ليبقى الـWebView متصلًا فيستمر الصوت
     private boolean miniParked = false;
     private final Runnable hideMiniCtl = () -> setMiniCtl(false);
@@ -1085,6 +1184,14 @@ public class PlayerService extends Service {
         gl.gravity = Gravity.BOTTOM | Gravity.RIGHT;
         root.addView(grip, gl);
 
+        MiniSeek seekBar = new MiniSeek(this);
+        miniSeek = seekBar;
+        FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dpx(30));
+        sl.gravity = Gravity.BOTTOM;
+        sl.rightMargin = dpx(24); // يترك مقبض تغيير الحجم
+        root.addView(seekBar, sl);
+
         try {
             wmgr.addView(root, miniLp);
             miniRoot = root;
@@ -1169,6 +1276,7 @@ public class PlayerService extends Service {
         ui.removeCallbacks(hideMiniCtl);
         miniClose = null;
         miniGrip = null;
+        miniSeek = null;
         try {
             wmgr.removeView(r);
         } catch (Exception ignored) {
@@ -1472,6 +1580,7 @@ public class PlayerService extends Service {
             }
             if (c >= 0 && d >= 0 && d <= 864000) {
                 pos = (int) Math.min(Integer.MAX_VALUE, c * 1000.0);
+                if (miniSeek != null && !miniSeek.drag) miniSeek.invalidate();
                 dur = (int) Math.min(Integer.MAX_VALUE, d * 1000.0);
             }
             if (t != null && !t.isEmpty()) {
@@ -1698,17 +1807,28 @@ public class PlayerService extends Service {
         // شريط مقسّم إلى 20 جزءًا: النقر على جزء ينقل الفيديو إليه (أندرويد لا يسمح بالسحب في هذا الإشعار)
         int dSec = dur / 1000, pSec = Math.max(0, Math.min(pos / 1000, dSec));
         if (dSec > 0) {
+            int sg = segCount();
             big.setViewVisibility(R.id.n_seg, View.VISIBLE);
-            int filled = (int) Math.round((double) pSec / dSec * SEG);
-            for (int k = 0; k < SEG; k++) {
-                int vid = getResources().getIdentifier("n_s" + k, "id", getPackageName());
-                big.setInt(vid, "setBackgroundColor", k < filled ? 0xFF00897B : 0xFF9E9E9E);
+            big.removeAllViews(R.id.n_seg);
+            int filled = (int) Math.round((double) pSec / dSec * sg);
+            for (int k = 0; k < sg; k++) {
+                RemoteViews seg = new RemoteViews(getPackageName(), R.layout.seg_item);
+                seg.setInt(R.id.seg_v, "setBackgroundColor", k < filled ? 0xFF00897B : 0xFF9E9E9E);
                 Intent si = new Intent(this, PlayerService.class).setAction(A_SEEKF).putExtra(EXTRA_VALUE, k);
-                big.setOnClickPendingIntent(vid, PendingIntent.getService(this, 5000 + k, si,
+                seg.setOnClickPendingIntent(R.id.seg_v, PendingIntent.getService(this, 5000 + k, si,
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                big.addView(R.id.n_seg, seg);
             }
             big.setViewVisibility(R.id.n_time, View.VISIBLE);
             big.setTextViewText(R.id.n_time, fmt(pos) + " / " + fmt(dur));
+        }
+
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("min_btns", false)) {
+            big.setViewVisibility(R.id.n_minrow, View.VISIBLE);
+            big.setTextViewText(R.id.n_m_back, ltr("\u22121") + " دقيقة");
+            big.setTextViewText(R.id.n_m_fwd, ltr("+1") + " دقيقة");
+            big.setOnClickPendingIntent(R.id.n_m_back, pi(A_MINB));
+            big.setOnClickPendingIntent(R.id.n_m_fwd, pi(A_MINF));
         }
 
         small.setTextViewText(R.id.s_title, title);
@@ -1720,6 +1840,9 @@ public class PlayerService extends Service {
         small.setOnClickPendingIntent(R.id.s_play, pi(A_TOGGLE));
         small.setOnClickPendingIntent(R.id.s_ff, pi(A_FWD));
 
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("media_notif", false) && remote != null) {
+            return buildMedia(pl, oi, text, sub);
+        }
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW);
         return nb
                 .setSmallIcon(R.drawable.ic_stat)
@@ -1734,6 +1857,32 @@ public class PlayerService extends Service {
                 .setStyle(new Notification.DecoratedCustomViewStyle())
                 .setCustomContentView(small)
                 .setCustomBigContentView(big)
+                .build();
+    }
+
+    /** إشعار وسائط نظامي: شريط التقدّم فيه قابل للسحب (أندرويد 13+ في لوحة الوسائط وشاشة القفل). */
+    private Notification buildMedia(boolean pl, PendingIntent oi, String text, String sub) {
+        Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW);
+        java.util.ArrayList<Integer> compact = new java.util.ArrayList<>();
+        int n = 0;
+        if (curList != null) { nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_n_prev), "السابق", pi(A_PREV)).build()); n++; }
+        nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_n_rew), "ترجيع", pi(A_REW)).build()); compact.add(n++);
+        nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, pl ? R.drawable.ic_n_pause : R.drawable.ic_n_play), pl ? "إيقاف" : "تشغيل", pi(A_TOGGLE)).build()); compact.add(n++);
+        nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_n_ff), "تقديم", pi(A_FWD)).build()); compact.add(n++);
+        if (curList != null) { nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_n_next), "التالي", pi(A_NEXT)).build()); n++; }
+        nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_n_close), "إغلاق", pi(A_STOP)).build());
+        int[] ci = new int[compact.size()];
+        for (int k = 0; k < ci.length; k++) ci[k] = compact.get(k);
+        return nb.setSmallIcon(R.drawable.ic_stat)
+                .setColor(0xFFE5384D)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setSubText(sub)
+                .setContentIntent(oi)
+                .setOngoing(pl)
+                .setOnlyAlertOnce(true)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setStyle(new Notification.MediaStyle().setMediaSession(remote.token()).setShowActionsInCompactView(ci))
                 .build();
     }
 
