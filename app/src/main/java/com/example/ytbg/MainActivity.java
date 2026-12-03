@@ -1769,7 +1769,7 @@ public class MainActivity extends Activity {
                     .setNegativeButton("إلغاء", null).show();
         });
         secYt.addView(thBtn, lp(WC, WC, 8));
-        addSwitch(secYt, "إخفاء شريط التشغيل السفلي (العنوان وشريط التقدّم) أسفل التطبيق", prefs.getBoolean("hide_bar", false),
+        addSwitch(secYt, "إخفاء شريط التشغيل السفلي (العنوان وشريط التقدّم) أسفل التطبيق", prefs.getBoolean("hide_bar", true),
                 (cb, on) -> prefs.edit().putBoolean("hide_bar", on).apply());
         addSwitch(secYt, "إظهار أزرار القفز المخصّص (±) في الإشعار", prefs.getBoolean("min_btns", true),
                 (cb, on) -> prefs.edit().putBoolean("min_btns", on).apply());
@@ -1792,6 +1792,27 @@ public class MainActivity extends Activity {
                     .setNegativeButton("إلغاء", null).show();
         });
         secYt.addView(stepBtn, lp(WC, WC, 8));
+        addSwitch(secYt, "إظهار شريط التقدّم القابل للنقر في الإشعار", prefs.getBoolean("show_nbar", true),
+                (cb, on) -> prefs.edit().putBoolean("show_nbar", on).apply());
+        final TextView nthBtn = button("سماكة شريط الإشعار: " + prefs.getInt("nbar_th", 8) + " (اضغط للتغيير)", cChip, cText, 14, v -> {
+            final android.widget.EditText et = new android.widget.EditText(this);
+            et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            et.setText(String.valueOf(prefs.getInt("nbar_th", 8)));
+            et.setSelectAllOnFocus(true);
+            new android.app.AlertDialog.Builder(this).setTitle("سماكة شريط الإشعار")
+                    .setMessage("أدخل رقمًا من 2 إلى 24 (الافتراضي 8). كلما قلّ الرقم صار الشريط أرقّ.")
+                    .setView(et)
+                    .setPositiveButton("حفظ", (d, w) -> {
+                        int n;
+                        try { n = Integer.parseInt(et.getText().toString().trim()); }
+                        catch (NumberFormatException e) { toast("رقم غير صالح"); return; }
+                        if (n < 2 || n > 24) { toast("الرقم يجب أن يكون بين 2 و 24"); return; }
+                        prefs.edit().putInt("nbar_th", n).apply();
+                        ((TextView) v).setText("سماكة شريط الإشعار: " + n + " (اضغط للتغيير)");
+                    })
+                    .setNegativeButton("إلغاء", null).show();
+        });
+        secYt.addView(nthBtn, lp(WC, WC, 8));
         final TextView segBtn = button("دقة شريط الإشعار: " + prefs.getInt("seg_count", 20) + " جزءًا (اضغط للتغيير)", cChip, cText, 14, v -> {
             final android.widget.EditText et = new android.widget.EditText(this);
             et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);

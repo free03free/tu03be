@@ -2140,7 +2140,7 @@ public class BrowserActivity extends Activity {
         @Override
         public void run() {
             boolean act = PlayerService.active;
-            boolean hideBar = getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getBoolean("hide_bar", false);
+            boolean hideBar = getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getBoolean("hide_bar", true);
             strip.setVisibility(act && !hideBar ? View.VISIBLE : View.GONE);
             if (act) {
                 stripTitle.setText(PlayerService.title);

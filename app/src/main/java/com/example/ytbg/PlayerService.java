@@ -1826,7 +1826,12 @@ public class PlayerService extends Service {
         int dSec = dur / 1000, pSec = Math.max(0, Math.min(pos / 1000, dSec));
         if (dSec > 0) {
             int sg = segCount();
-            big.setViewVisibility(R.id.n_barwrap, View.VISIBLE);
+            android.content.SharedPreferences np = getSharedPreferences(PREFS, MODE_PRIVATE);
+            boolean showBar = np.getBoolean("show_nbar", true);
+            big.setViewVisibility(R.id.n_barwrap, showBar ? View.VISIBLE : View.GONE);
+            int thDp = Math.max(2, Math.min(24, np.getInt("nbar_th", 8)));
+            int padPx = dpx((24 - thDp) / 2f);
+            big.setViewPadding(R.id.n_barwrap, 0, padPx, 0, padPx);
             big.setProgressBar(R.id.n_bar, 1000, (int) ((long) pSec * 1000L / dSec), false);
             for (int k = 0; k < 60; k++) {
                 int vid = SEG_IDS[k];
