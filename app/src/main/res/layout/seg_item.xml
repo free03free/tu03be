@@ -3,6 +3,4 @@
     android:id="@+id/seg_v"
     android:layout_width="0dp"
     android:layout_height="14dp"
-    android:layout_weight="1"
-    android:layout_marginLeft="0dp"
-    android:layout_marginRight="0dp" />
+    android:layout_weight="1" />

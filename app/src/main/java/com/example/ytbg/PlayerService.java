@@ -56,10 +56,10 @@ public class PlayerService extends Service {
     public static final String A_SEEKF = "com.example.ytbg.SEEKF"; // قفز بالنقر على جزء من شريط الإشعار
     public static final String A_MINB = "com.example.ytbg.MINB"; // −1 دقيقة
     public static final String A_MINF = "com.example.ytbg.MINF"; // +1 دقيقة
-    /** عدد أجزاء شريط الإشعار (يضبطه المستخدم من الإعدادات، 5 إلى 100). */
+    /** عدد أجزاء شريط الإشعار (يضبطه المستخدم من الإعدادات، 5 إلى 60). */
     private int segCount() {
         int v = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("seg_count", 20);
-        return Math.max(5, Math.min(100, v));
+        return Math.max(5, Math.min(60, v));
     }
     public static final String A_STOP = "com.example.ytbg.STOP";
     public static final String A_VIDEO = "com.example.ytbg.VIDEO";
@@ -1809,15 +1809,18 @@ public class PlayerService extends Service {
         if (dSec > 0) {
             int sg = segCount();
             big.setViewVisibility(R.id.n_seg, View.VISIBLE);
-            big.removeAllViews(R.id.n_seg);
             int filled = (int) Math.round((double) pSec / dSec * sg);
-            for (int k = 0; k < sg; k++) {
-                RemoteViews seg = new RemoteViews(getPackageName(), R.layout.seg_item);
-                seg.setInt(R.id.seg_v, "setBackgroundColor", k < filled ? 0xFF00897B : 0xFF9E9E9E);
+            for (int k = 0; k < 60; k++) {
+                int vid = getResources().getIdentifier("n_s" + k, "id", getPackageName());
+                if (k >= sg) {
+                    big.setViewVisibility(vid, View.GONE);
+                    continue;
+                }
+                big.setViewVisibility(vid, View.VISIBLE);
+                big.setInt(vid, "setBackgroundColor", k < filled ? 0xFF00897B : 0xFF9E9E9E);
                 Intent si = new Intent(this, PlayerService.class).setAction(A_SEEKF).putExtra(EXTRA_VALUE, k);
-                seg.setOnClickPendingIntent(R.id.seg_v, PendingIntent.getService(this, 5000 + k, si,
+                big.setOnClickPendingIntent(vid, PendingIntent.getService(this, 5000 + k, si,
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-                big.addView(R.id.n_seg, seg);
             }
             big.setViewVisibility(R.id.n_time, View.VISIBLE);
             big.setTextViewText(R.id.n_time, fmt(pos) + " / " + fmt(dur));

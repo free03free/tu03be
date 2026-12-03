@@ -1777,13 +1777,13 @@ public class MainActivity extends Activity {
             et.setText(String.valueOf(prefs.getInt("seg_count", 20)));
             et.setSelectAllOnFocus(true);
             new android.app.AlertDialog.Builder(this).setTitle("دقة شريط الإشعار")
-                    .setMessage("عدد الأجزاء القابلة للنقر، من 5 إلى 100. كلما زاد العدد زادت دقة القفز.")
+                    .setMessage("عدد الأجزاء القابلة للنقر، من 5 إلى 60. كلما زاد العدد زادت دقة القفز.")
                     .setView(et)
                     .setPositiveButton("حفظ", (d, w) -> {
                         int n;
                         try { n = Integer.parseInt(et.getText().toString().trim()); }
                         catch (NumberFormatException e) { toast("رقم غير صالح"); return; }
-                        if (n < 5 || n > 100) { toast("الرقم يجب أن يكون بين 5 و 100"); return; }
+                        if (n < 5 || n > 60) { toast("الرقم يجب أن يكون بين 5 و 60"); return; }
                         prefs.edit().putInt("seg_count", n).apply();
                         ((TextView) v).setText("دقة شريط الإشعار: " + n + " جزءًا (اضغط للتغيير)");
                     })
