@@ -50,6 +50,10 @@
         </activity>
 
         <activity
+            android:name=".FbLoginActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".LibraryActivity"
             android:exported="false"
             android:launchMode="singleTop" />

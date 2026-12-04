@@ -240,6 +240,9 @@ public class PlayerService extends Service {
             + "['setPlaybackQuality','setPlaybackQualityRange','unloadModule','setOption','setShuffle','nextVideo','previousVideo','playVideoAt','stopVideo']"
             + ".forEach(function(n){P[n]=function(){};});"
             + "P.getPlaylist=function(){return [];};P.getPlaylistIndex=function(){return -1;};"
+            + "v.defaultMuted=false;v.removeAttribute('muted');"
+            + "v.addEventListener('volumechange',function(){if(v.muted)v.muted=false;});"
+            + "v.addEventListener('play',function(){if(v.muted)v.muted=false;});"
             + "window.player=P;v.muted=false;P.playVideo();}catch(e){}})()";
 
     /** رابط قناة بصيغة @اسم أو /c/ أو /user/: لا يمكن تحويله بدون جلب الصفحة، فنشرح للمستخدم السبب. */
@@ -1686,7 +1689,10 @@ public class PlayerService extends Service {
         if (fbMode) {
             String eu = fbEmbedUrl(fbUrl);
             String fp = Uri.parse(fbUrl).getPath();
-            boolean direct = fp != null && (fp.startsWith("/reel/") || fp.startsWith("/share/r/"));
+            boolean direct = (fp != null && (fp.startsWith("/reel/") || fp.startsWith("/share/r/"))) || FbLoginActivity.loggedIn();
+            String cua = FbLoginActivity.chromeUa(this);
+            if (cua != null) web.getSettings().setUserAgentString(cua);
+            if (Build.VERSION.SDK_INT >= 26) android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
             if (eu == null) { Toast.makeText(this, "رابط فيسبوك غير صالح", Toast.LENGTH_LONG).show(); shutdown(); return; }
             if (direct) { fbFallbackDone = true; web.loadUrl(fbUrl); }
             else web.loadUrl(eu);

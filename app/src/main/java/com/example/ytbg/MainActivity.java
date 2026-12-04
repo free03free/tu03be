@@ -1477,6 +1477,15 @@ public class MainActivity extends Activity {
         TextView setTitle = text("الإعدادات", 20, cText, true);
         root.addView(setTitle, lp(WC, WC, 6));
         LinearLayout secPlay = section(root, "\uD83C\uDFA7", 0xFF2979FF, "التشغيل", "التقديم والسرعة، مؤقت النوم، الاستئناف، القوائم");
+        LinearLayout secFb = section(root, "f", 0xFF1877F2, "حساب فيسبوك", "تسجيل الدخول لتشغيل الفيديوهات الخاصة");
+        secFb.addView(text("سجّل الدخول مرة واحدة ليتمكن المشغّل من تشغيل فيديوهات فيسبوك التي تتطلب حسابًا ويتجاوز نافذة «تسجيل الدخول». كلمة المرور لا يقرؤها التطبيق، وتُحفظ جلسة الدخول على جهازك فقط.", 12, cSub, false), lp(WC, WC, 8));
+        final TextView fbLogin = button("تسجيل الدخول إلى فيسبوك", cChip, cText, 14, v -> startActivity(new Intent(this, FbLoginActivity.class)));
+        secFb.addView(fbLogin, lp(WC, WC, 8));
+        final TextView fbOut = button("تسجيل الخروج من فيسبوك", cChip, cText, 14, v -> {
+            FbLoginActivity.clearFb();
+            toast("تم تسجيل الخروج من فيسبوك");
+        });
+        secFb.addView(fbOut, lp(WC, WC, 8));
         LinearLayout secYt = section(root, "\u25B6", 0xFFE5384D, "صفحة يوتيوب", "إخفاء Shorts، نسخة الجوال، وضع الأداء");
         LinearLayout secBrowse = section(root, "\uD83C\uDCCF", 0xFF5E35B1, "التصفح بالبطاقات", "السحب في ملء الشاشة، مصدر البطاقات، خطوة الصوت");
         LinearLayout secMic = section(root, "\uD83C\uDFA4", 0xFF8E24AA, "الميكروفون", "متى يعمل، والبحث الصوتي");
