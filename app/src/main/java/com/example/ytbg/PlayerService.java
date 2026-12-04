@@ -220,12 +220,33 @@ public class PlayerService extends Service {
 
     /** يحوّل عنصر <video> في صفحة فيسبوك إلى كائن player بنفس واجهة مشغّل يوتيوب، فتعمل بقية الأوامر كما هي. */
     private static final String FB_SHIM =
-            "(function(){try{var O=window.player;"
-            + "if(O&&O.__fb&&document.contains(O.__v)){if(O.__v.muted)O.__v.muted=false;return;}"
-            + "var vs=document.querySelectorAll('video'),v=null;"
-            + "for(var i=0;i<vs.length;i++){if(!vs[i].paused){v=vs[i];break;}}"
-            + "if(!v)v=vs[0];if(!v)return;"
-            + "window.lastError=0;var P={__fb:1,__v:v};"
+            "(function(){try{"
+            + "function fit(v){try{if(location.pathname.indexOf('/plugins/')===0)return;var d=document;"
+            + "if(!d.getElementById('__ytbgfit')){var st=d.createElement('style');st.id='__ytbgfit';"
+            + "st.textContent='html,body{background:#000!important;overflow:hidden!important}*{visibility:hidden!important}video{visibility:visible!important}';"
+            + "d.head.appendChild(st);}"
+            + "var b=d.body;b.style.transform='none';v.scrollIntoView({block:'center',inline:'center'});"
+            + "var r=v.getBoundingClientRect(),W=window.innerWidth,H=window.innerHeight;"
+            + "if(r.width<20||r.height<20)return;var k=Math.min(W/r.width,H/r.height);"
+            + "b.style.transformOrigin='0 0';"
+            + "b.style.transform='translate('+((W-r.width*k)/2-r.left*k)+'px,'+((H-r.height*k)/2-r.top*k)+'px) scale('+k+')';"
+            + "}catch(x){}}"
+            + "function byId(){var m=location.href.match(new RegExp('(?:reel|videos?)/([0-9]{6,})|[?&]v=([0-9]{6,})'));"
+            + "var id=m&&(m[1]||m[2]);if(!id)return null;"
+            + "var as=document.querySelectorAll('a[href]');"
+            + "for(var i=0;i<as.length;i++){if((as[i].href||'').indexOf(id)<0)continue;var e=as[i];"
+            + "for(var j=0;j<14&&e&&e!==document.body;j++){e=e.parentElement;if(!e)break;"
+            + "var c=e.querySelectorAll('video');if(c.length===1)return c[0];if(c.length>1)break;}}"
+            + "return null;}"
+            + "function heur(){var vs=[].slice.call(document.querySelectorAll('video'));if(!vs.length)return null;"
+            + "if(vs.length===1)return vs[0];"
+            + "var best=null,ba=-1,W=window.innerWidth,H=window.innerHeight;"
+            + "for(var i=0;i<vs.length;i++){var r=vs[i].getBoundingClientRect();"
+            + "var w=Math.max(0,Math.min(r.right,W)-Math.max(r.left,0)),h=Math.max(0,Math.min(r.bottom,H)-Math.max(r.top,0));"
+            + "if(w*h>ba){ba=w*h;best=vs[i];}}"
+            + "return best||vs[0];}"
+            + "function build(v,matched){"
+            + "window.lastError=0;var P={__fb:1,__v:v,__id:matched?1:0};"
             + "P.getPlayerState=function(){if(v.ended)return 0;if(v.paused)return 2;if(v.readyState<3)return 3;return 1;};"
             + "P.getCurrentTime=function(){return v.currentTime||0;};"
             + "P.getDuration=function(){return isFinite(v.duration)?v.duration:0;};"
@@ -237,13 +258,18 @@ public class PlayerService extends Service {
             + "P.setVolume=function(x){v.volume=Math.max(0,Math.min(1,x/100));};P.getVolume=function(){return Math.round(v.volume*100);};"
             + "P.setLoop=function(b){v.loop=!!b;};"
             + "P.getVideoData=function(){var t=(document.title||'').trim();return {video_id:'',title:(t&&!/^facebook$/i.test(t))?t:''};};"
-            + "['setPlaybackQuality','setPlaybackQualityRange','unloadModule','setOption','setShuffle','nextVideo','previousVideo','playVideoAt','stopVideo']"
-            + ".forEach(function(n){P[n]=function(){};});"
+            + "['setPlaybackQuality','setPlaybackQualityRange','unloadModule','setOption','setShuffle','nextVideo','previousVideo','playVideoAt','stopVideo'].forEach(function(n){P[n]=function(){};});"
             + "P.getPlaylist=function(){return [];};P.getPlaylistIndex=function(){return -1;};"
             + "v.defaultMuted=false;v.removeAttribute('muted');"
             + "v.addEventListener('volumechange',function(){if(v.muted)v.muted=false;});"
             + "v.addEventListener('play',function(){if(v.muted)v.muted=false;});"
-            + "window.player=P;v.muted=false;P.playVideo();}catch(e){}})()";
+            + "window.player=P;v.muted=false;P.playVideo();fit(v);}"
+            + "var O=window.player;"
+            + "if(O&&O.__fb&&document.contains(O.__v)){"
+            + "if(!O.__id){var t=byId();if(t){if(t!==O.__v){O.__v.pause();build(t,true);return;}O.__id=1;}}"
+            + "if(O.__v.muted)O.__v.muted=false;fit(O.__v);return;}"
+            + "var q=byId();var v=q||heur();if(!v)return;build(v,!!q);"
+            + "}catch(e){}})()";
 
     /** رابط قناة بصيغة @اسم أو /c/ أو /user/: لا يمكن تحويله بدون جلب الصفحة، فنشرح للمستخدم السبب. */
     public static boolean isUnresolvedChannel(String url) {
@@ -385,7 +411,7 @@ public class PlayerService extends Service {
                         fbFallbackDone = true;
                         fbWait = 0;
                         web.loadUrl(fbOrig);
-                    } else if (fbFallbackDone && fbWait >= 25) {
+                    } else if (fbFallbackDone && fbWait >= 40) {
                         fbOrig = null;
                         Toast.makeText(PlayerService.this, "تعذّر تشغيل الفيديو (قد يكون خاصًا أو يتطلب تسجيل دخول)", Toast.LENGTH_LONG).show();
                         shutdown();
@@ -1692,6 +1718,7 @@ public class PlayerService extends Service {
             boolean direct = (fp != null && (fp.startsWith("/reel/") || fp.startsWith("/share/r/"))) || FbLoginActivity.loggedIn();
             String cua = FbLoginActivity.chromeUa(this);
             if (cua != null) web.getSettings().setUserAgentString(cua);
+            web.getSettings().setBlockNetworkImage(true); // أسرع: لا نحتاج صور صفحة فيسبوك
             if (Build.VERSION.SDK_INT >= 26) android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
             if (eu == null) { Toast.makeText(this, "رابط فيسبوك غير صالح", Toast.LENGTH_LONG).show(); shutdown(); return; }
             if (direct) { fbFallbackDone = true; web.loadUrl(fbUrl); }
