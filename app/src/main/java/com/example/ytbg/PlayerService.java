@@ -221,7 +221,7 @@ public class PlayerService extends Service {
     /** يحوّل عنصر <video> في صفحة فيسبوك إلى كائن player بنفس واجهة مشغّل يوتيوب، فتعمل بقية الأوامر كما هي. */
     private static final String FB_SHIM =
             "(function(){try{"
-            + "function fit(v){try{if(location.pathname.indexOf('/plugins/')===0)return;var d=document;"
+            + "function fit(v){try{if(location.pathname.indexOf('/plugins/')===0||document.body.getAttribute('data-own'))return;var d=document;"
             + "if(!d.getElementById('__ytbgfit')){var st=d.createElement('style');st.id='__ytbgfit';"
             + "st.textContent='html,body{background:#000!important;overflow:hidden!important}*{visibility:hidden!important}video{visibility:visible!important}';"
             + "d.head.appendChild(st);}"
@@ -1560,6 +1560,34 @@ public class PlayerService extends Service {
         return true;
     }
 
+    private int fbGen = 0;
+
+    /** صفحة مشغّل نظيفة فيها الفيديو المشارَك وحده. */
+    private void loadFbOwn(String mp4, String ttl) {
+        if (ttl != null && !ttl.isEmpty()) title = ttl;
+        fbFallbackDone = true;
+        String page = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}"
+                + "video{width:100%;height:100%;object-fit:contain;background:#000}</style></head>"
+                + "<body data-own='1'><video id='v' src='" + android.text.TextUtils.htmlEncode(mp4)
+                + "' autoplay playsinline></video></body></html>";
+        web.loadDataWithBaseURL(BASE, page, "text/html", "utf-8", null);
+    }
+
+    /** الرجوع: عرض صفحة فيسبوك نفسها وعزل الفيديو فيها. */
+    private void loadFbPage(String fbUrl) {
+        String eu = fbEmbedUrl(fbUrl);
+        String fp = Uri.parse(fbUrl).getPath();
+        boolean direct = (fp != null && (fp.startsWith("/reel/") || fp.startsWith("/share/r/"))) || FbLoginActivity.loggedIn();
+        String cua = FbLoginActivity.chromeUa(this);
+        if (cua != null) web.getSettings().setUserAgentString(cua);
+        web.getSettings().setBlockNetworkImage(true);
+        if (Build.VERSION.SDK_INT >= 26) android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        if (eu == null) { Toast.makeText(this, "رابط فيسبوك غير صالح", Toast.LENGTH_LONG).show(); shutdown(); return; }
+        fbFallbackDone = direct;
+        web.loadUrl(direct ? fbUrl : eu);
+    }
+
     private String pendingFb = null;
     private String fbOrig = null;
     private int fbWait = 0;
@@ -1713,16 +1741,20 @@ public class PlayerService extends Service {
             }
         } catch (Throwable ignored) { }
         if (fbMode) {
-            String eu = fbEmbedUrl(fbUrl);
-            String fp = Uri.parse(fbUrl).getPath();
-            boolean direct = (fp != null && (fp.startsWith("/reel/") || fp.startsWith("/share/r/"))) || FbLoginActivity.loggedIn();
-            String cua = FbLoginActivity.chromeUa(this);
-            if (cua != null) web.getSettings().setUserAgentString(cua);
-            web.getSettings().setBlockNetworkImage(true); // أسرع: لا نحتاج صور صفحة فيسبوك
-            if (Build.VERSION.SDK_INT >= 26) android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
-            if (eu == null) { Toast.makeText(this, "رابط فيسبوك غير صالح", Toast.LENGTH_LONG).show(); shutdown(); return; }
-            if (direct) { fbFallbackDone = true; web.loadUrl(fbUrl); }
-            else web.loadUrl(eu);
+            // الطريقة الجذرية: نستخرج رابط ملف الفيديو المشارَك نفسه ونشغّله في صفحة نظيفة.
+            // إن فشل الاستخراج نرجع لعرض صفحة فيسبوك (التضمين أو الرابط الأصلي).
+            fbFallbackDone = true; // نمنع الرجوع التلقائي أثناء الاستخراج
+            final int gen = ++fbGen;
+            final String target = fbUrl;
+            new Thread(() -> {
+                final String[] r = FbResolver.resolve(target);
+                ui.post(() -> {
+                    if (gen != fbGen || web == null || !fbMode) return;
+                    fbWait = 0;
+                    if (r != null) loadFbOwn(r[0], r[1]);
+                    else loadFbPage(target);
+                });
+            }, "fb-resolve").start();
         } else {
             web.loadDataWithBaseURL(BASE, html, "text/html", "utf-8", null);
         }
@@ -1879,6 +1911,7 @@ public class PlayerService extends Service {
 
     private void destroyWeb() {
         fbMode = false;
+        fbGen++;
         poll.removeCallbacksAndMessages(null);
         hideMini();
         if (web != null) {
