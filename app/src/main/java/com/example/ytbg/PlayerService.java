@@ -732,34 +732,67 @@ public class PlayerService extends Service {
             return Math.max(1, Math.min(12, getSharedPreferences(PREFS, MODE_PRIVATE).getInt("mini_seek_th", 6)));
         }
 
+        // حدود المسار داخل الإطار: {يسار، يمين، مركز عمودي من أسفل الإطار، أقصى سماكة} بالبكسل
+        private float[] geo() {
+            int w = getWidth();
+            int rootW = miniLp != null ? miniLp.width : w + dpx(24);
+            int st = tvStyle();
+            int[] m = TvFrame.margins(st, rootW);
+            float left = m[0], right = Math.min(w, rootW - m[2]);
+            if (st <= 0 || right - left < dpx(40)) {
+                return new float[]{0, w, dpx(6), dpx(12)};
+            }
+            float avail = m[3];
+            float off = m[3] / 2f;
+            if (st == 4) {
+                float sh = 0.09f * rootW;
+                avail = Math.max(1, m[3] - sh);
+                off = sh + avail / 2f;
+            }
+            // هامش جانبي صغير ليبتعد الشريط عن الزوايا المدوّرة
+            float pad = Math.min(avail, dpx(6));
+            return new float[]{left + pad, right - pad, off, Math.max(dpx(1), avail * 0.8f)};
+        }
+
         @Override
         protected void onDraw(android.graphics.Canvas c) {
             int w = getWidth(), h = getHeight();
             if (dur <= 0 || w <= 0 || !shown()) return;
+            float[] g = geo();
             float f = curFrac();
-            int th = dpx(drag ? thick() + 4 : thick());
+            float th = Math.min(dpx(drag ? thick() + 3 : thick()), g[3]);
+            float top = h - g[2] - th / 2f, bot = top + th, rad = th / 2f;
+            float l = g[0], r = g[1];
+            pt.setStyle(android.graphics.Paint.Style.FILL);
             pt.setColor(0x88FFFFFF);
-            c.drawRect(0, h - th, w, h, pt);
+            c.drawRoundRect(new android.graphics.RectF(l, top, r, bot), rad, rad, pt);
             pt.setColor(0xFF00BFA5);
-            c.drawRect(0, h - th, w * f, h, pt);
+            c.drawRoundRect(new android.graphics.RectF(l, top, l + (r - l) * f, bot), rad, rad, pt);
             if (drag) {
+                float px = l + (r - l) * f;
                 pt.setColor(Color.WHITE);
-                c.drawCircle(w * f, h - th / 2f, dpx(9), pt);
+                c.drawCircle(px, (top + bot) / 2f, Math.max(th, dpx(7)), pt);
                 String s = fmt((int) (f * dur)) + " / " + fmt(dur);
                 pt.setTextSize(dpx(11));
                 pt.setTextAlign(android.graphics.Paint.Align.CENTER);
-                float x = Math.max(dpx(40), Math.min(w - dpx(40), w * f));
+                float x = Math.max(dpx(40), Math.min(w - dpx(40), px));
                 pt.setColor(0xCC000000);
-                c.drawRect(x - dpx(42), h - th - dpx(20), x + dpx(42), h - th - dpx(3), pt);
+                c.drawRect(x - dpx(42), top - dpx(22), x + dpx(42), top - dpx(5), pt);
                 pt.setColor(Color.WHITE);
-                c.drawText(s, x, h - th - dpx(7), pt);
+                c.drawText(s, x, top - dpx(9), pt);
             }
+        }
+
+        private float fracOf(float x) {
+            float[] g = geo();
+            float span = Math.max(1f, g[1] - g[0]);
+            return Math.max(0f, Math.min(1f, (x - g[0]) / span));
         }
 
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             if (dur <= 0 || getWidth() <= 0 || !shown()) return false;
-            float f = Math.max(0f, Math.min(1f, e.getX() / getWidth()));
+            float f = fracOf(e.getX());
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     getParent().requestDisallowInterceptTouchEvent(true);
