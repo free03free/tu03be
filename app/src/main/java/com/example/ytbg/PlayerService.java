@@ -220,8 +220,11 @@ public class PlayerService extends Service {
 
     /** يحوّل عنصر <video> في صفحة فيسبوك إلى كائن player بنفس واجهة مشغّل يوتيوب، فتعمل بقية الأوامر كما هي. */
     private static final String FB_SHIM =
-            "(function(){try{var v=document.querySelector('video');if(!v)return;"
-            + "if(window.player&&window.player.__fb&&window.player.__v===v)return;"
+            "(function(){try{var O=window.player;"
+            + "if(O&&O.__fb&&document.contains(O.__v)){if(O.__v.muted)O.__v.muted=false;return;}"
+            + "var vs=document.querySelectorAll('video'),v=null;"
+            + "for(var i=0;i<vs.length;i++){if(!vs[i].paused){v=vs[i];break;}}"
+            + "if(!v)v=vs[0];if(!v)return;"
             + "window.lastError=0;var P={__fb:1,__v:v};"
             + "P.getPlayerState=function(){if(v.ended)return 0;if(v.paused)return 2;if(v.readyState<3)return 3;return 1;};"
             + "P.getCurrentTime=function(){return v.currentTime||0;};"
@@ -373,9 +376,18 @@ public class PlayerService extends Service {
             if (fbMode) {
                 web.evaluateJavascript(FB_SHIM, null);
                 // إن لم يظهر عنصر فيديو خلال ~12 ثانية من مشغّل التضمين، نجرّب فتح الرابط الأصلي نفسه (يفيد مع fb.watch)
-                if (!playerReady && !fbFallbackDone && fbOrig != null && ++fbWait >= 12) {
-                    fbFallbackDone = true;
-                    web.loadUrl(fbOrig);
+                if (!playerReady && fbOrig != null) {
+                    fbWait++;
+                    if (!fbFallbackDone && fbWait >= 5) {
+                        fbFallbackDone = true;
+                        fbWait = 0;
+                        web.loadUrl(fbOrig);
+                    } else if (fbFallbackDone && fbWait >= 25) {
+                        fbOrig = null;
+                        Toast.makeText(PlayerService.this, "تعذّر تشغيل الفيديو (قد يكون خاصًا أو يتطلب تسجيل دخول)", Toast.LENGTH_LONG).show();
+                        shutdown();
+                        return;
+                    }
                 }
             }
             web.evaluateJavascript(
@@ -1673,8 +1685,11 @@ public class PlayerService extends Service {
         } catch (Throwable ignored) { }
         if (fbMode) {
             String eu = fbEmbedUrl(fbUrl);
+            String fp = Uri.parse(fbUrl).getPath();
+            boolean direct = fp != null && (fp.startsWith("/reel/") || fp.startsWith("/share/r/"));
             if (eu == null) { Toast.makeText(this, "رابط فيسبوك غير صالح", Toast.LENGTH_LONG).show(); shutdown(); return; }
-            web.loadUrl(eu);
+            if (direct) { fbFallbackDone = true; web.loadUrl(fbUrl); }
+            else web.loadUrl(eu);
         } else {
             web.loadDataWithBaseURL(BASE, html, "text/html", "utf-8", null);
         }
