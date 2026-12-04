@@ -89,6 +89,30 @@
                 <data android:host="youtu.be" />
                 <data android:host="www.youtu.be" />
             </intent-filter>
+            <!-- فيديو فيسبوك العام -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="www.facebook.com" />
+                <data android:host="m.facebook.com" />
+                <data android:host="web.facebook.com" />
+                <data android:host="facebook.com" />
+                <data android:pathPrefix="/watch" />
+                <data android:pathPrefix="/reel/" />
+                <data android:pathPrefix="/share/v/" />
+                <data android:pathPrefix="/share/r/" />
+                <data android:pathPrefix="/video.php" />
+                <data android:pathPattern=".*/videos/.*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="fb.watch" />
+            </intent-filter>
         </activity>
 
         <!-- يقدّم ملف التحديث الوحيد للمثبّت بمنح مؤقت؛ غير مصدَّر -->

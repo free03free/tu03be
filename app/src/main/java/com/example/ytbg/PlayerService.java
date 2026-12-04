@@ -167,8 +167,77 @@ public class PlayerService extends Service {
 
     /** هل الرابط فيديو أو قائمة تشغيل أو قناة قابلة للتشغيل؟ */
     public static boolean isPlayable(String url) {
-        return parseVideoId(url) != null || parseListId(url) != null;
+        return parseVideoId(url) != null || parseListId(url) != null || parseFbUrl(url) != null;
     }
+
+    // ---------- دعم فيديو فيسبوك (روابط عامة فقط، عبر مشغّل التضمين الرسمي) ----------
+    private static final Set<String> FB_HOSTS = new HashSet<>(Arrays.asList(
+            "facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "fb.watch"));
+    private static final String[] FB_RES_SUFFIXES = {"facebook.com", "facebook.net", "fbcdn.net", "fbsbx.com"};
+
+    /** وضع فيسبوك الحالي: يوسّع قائمة النطاقات المسموحة داخل نافذة الخدمة فقط أثناء التشغيل. */
+    static volatile boolean fbMode = false;
+
+    /** يعيد رابط https لفيديو فيسبوك صالح كما هو، وإلا null. */
+    public static String parseFbUrl(String url) {
+        if (url == null || url.length() > 2048) return null;
+        try {
+            Uri u = Uri.parse(url.trim());
+            if (!"https".equalsIgnoreCase(u.getScheme())) return null;
+            String h = u.getHost();
+            if (h == null) return null;
+            h = h.toLowerCase(Locale.US);
+            if (!FB_HOSTS.contains(h)) return null;
+            String p = u.getPath() == null ? "" : u.getPath();
+            if (h.equals("fb.watch")) return p.length() > 1 ? url.trim() : null;
+            boolean ok = p.startsWith("/watch") || p.startsWith("/reel/") || p.startsWith("/share/v/")
+                    || p.startsWith("/share/r/") || p.startsWith("/video.php") || p.contains("/videos/");
+            return ok ? url.trim() : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String fbEmbedUrl(String fbUrl) {
+        try {
+            return "https://www.facebook.com/plugins/video.php?href=" + java.net.URLEncoder.encode(fbUrl, "UTF-8")
+                    + "&show_text=false&autoplay=true&mute=0&allowfullscreen=false";
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean fbHost(Uri u) {
+        if (!fbMode || u == null || !"https".equalsIgnoreCase(u.getScheme())) return false;
+        String h = u.getHost();
+        if (h == null) return false;
+        h = h.toLowerCase(Locale.US);
+        for (String x : FB_RES_SUFFIXES) {
+            if (h.equals(x) || h.endsWith("." + x)) return true;
+        }
+        return h.equals("fb.watch");
+    }
+
+    /** يحوّل عنصر <video> في صفحة فيسبوك إلى كائن player بنفس واجهة مشغّل يوتيوب، فتعمل بقية الأوامر كما هي. */
+    private static final String FB_SHIM =
+            "(function(){try{var v=document.querySelector('video');if(!v)return;"
+            + "if(window.player&&window.player.__fb&&window.player.__v===v)return;"
+            + "window.lastError=0;var P={__fb:1,__v:v};"
+            + "P.getPlayerState=function(){if(v.ended)return 0;if(v.paused)return 2;if(v.readyState<3)return 3;return 1;};"
+            + "P.getCurrentTime=function(){return v.currentTime||0;};"
+            + "P.getDuration=function(){return isFinite(v.duration)?v.duration:0;};"
+            + "P.getVideoLoadedFraction=function(){try{var d=v.duration;return d>0&&v.buffered.length?v.buffered.end(v.buffered.length-1)/d:0;}catch(x){return 0;}};"
+            + "P.seekTo=function(t){try{v.currentTime=t;}catch(x){}};"
+            + "P.playVideo=function(){var p=v.play();if(p&&p.catch)p.catch(function(){});};"
+            + "P.pauseVideo=function(){v.pause();};"
+            + "P.setPlaybackRate=function(r){v.playbackRate=r;};P.getPlaybackRate=function(){return v.playbackRate;};"
+            + "P.setVolume=function(x){v.volume=Math.max(0,Math.min(1,x/100));};P.getVolume=function(){return Math.round(v.volume*100);};"
+            + "P.setLoop=function(b){v.loop=!!b;};"
+            + "P.getVideoData=function(){var t=(document.title||'').trim();return {video_id:'',title:(t&&!/^facebook$/i.test(t))?t:''};};"
+            + "['setPlaybackQuality','setPlaybackQualityRange','unloadModule','setOption','setShuffle','nextVideo','previousVideo','playVideoAt','stopVideo']"
+            + ".forEach(function(n){P[n]=function(){};});"
+            + "P.getPlaylist=function(){return [];};P.getPlaylistIndex=function(){return -1;};"
+            + "window.player=P;v.muted=false;P.playVideo();}catch(e){}})()";
 
     /** رابط قناة بصيغة @اسم أو /c/ أو /user/: لا يمكن تحويله بدون جلب الصفحة، فنشرح للمستخدم السبب. */
     public static boolean isUnresolvedChannel(String url) {
@@ -187,7 +256,7 @@ public class PlayerService extends Service {
         for (String s : NAV_SUFFIXES) {
             if (h.equals(s) || h.endsWith("." + s)) return true;
         }
-        return false;
+        return fbHost(u);
     }
 
     /** نطاقات تسجيل الدخول إلى حساب جوجل/يوتيوب (تُستخدم في BrowserActivity فقط). */
@@ -210,7 +279,7 @@ public class PlayerService extends Service {
         for (String s : RESOURCE_SUFFIXES) {
             if (h.equals(s) || h.endsWith("." + s)) return true;
         }
-        return false;
+        return fbHost(u);
     }
 
     /*
@@ -301,6 +370,14 @@ public class PlayerService extends Service {
         @Override
         public void run() {
             if (web == null) return;
+            if (fbMode) {
+                web.evaluateJavascript(FB_SHIM, null);
+                // إن لم يظهر عنصر فيديو خلال ~12 ثانية من مشغّل التضمين، نجرّب فتح الرابط الأصلي نفسه (يفيد مع fb.watch)
+                if (!playerReady && !fbFallbackDone && fbOrig != null && ++fbWait >= 12) {
+                    fbFallbackDone = true;
+                    web.loadUrl(fbOrig);
+                }
+            }
             web.evaluateJavascript(
                     "(function(){try{if(!player)return JSON.stringify({ready:false});" +
                     "return JSON.stringify({ready:true,s:player.getPlayerState()," +
@@ -463,7 +540,11 @@ public class PlayerService extends Service {
                 int start = i.getIntExtra(EXTRA_START, 0);
                 String vid = parseVideoId(url);
                 String lst = parseListId(url);
-                if (vid != null || lst != null) {
+                String fbu = (vid == null && lst == null) ? parseFbUrl(url) : null;
+                if (fbu != null) {
+                    pendingFb = fbu;
+                    startWeb(null, null, 0);
+                } else if (vid != null || lst != null) {
                     // تشغيل سريع: إن كان المشغّل جاهزًا نبدّل الفيديو داخله دون إعادة بناء الـWebView
                     if (!(vid != null && lst == null && fastSwitch(vid, start))) startWeb(vid, lst, start);
                 } else {
@@ -1410,7 +1491,7 @@ public class PlayerService extends Service {
      * وتحميل iframe_api من جديد، فيبدأ الفيديو الجديد في أقل من ثانية والنافذة المصغّرة باقية.
      */
     private boolean fastSwitch(String id, int start) {
-        if (web == null || !playerReady || !ID11.matcher(id).matches()) return false;
+        if (fbMode || web == null || !playerReady || !ID11.matcher(id).matches()) return false;
         savePos();
         stopAfter = false;
         int st = start;
@@ -1438,9 +1519,21 @@ public class PlayerService extends Service {
         return true;
     }
 
+    private String pendingFb = null;
+    private String fbOrig = null;
+    private int fbWait = 0;
+    private boolean fbFallbackDone = false;
+
     private void startWeb(String id, String list, int start) {
         savePos();
         destroyWeb();
+        final String fbUrl = pendingFb;
+        pendingFb = null;
+        fbMode = fbUrl != null;
+        fbOrig = fbUrl;
+        fbWait = 0;
+        fbFallbackDone = false;
+        if (fbMode) title = "فيديو فيسبوك";
         playerReady = false;
         stopAfter = false;
         int st = start;
@@ -1578,8 +1671,14 @@ public class PlayerService extends Service {
                 Toast.makeText(this, "عزل الكلام غير مدعوم في إصدار WebView على جهازك", Toast.LENGTH_LONG).show();
             }
         } catch (Throwable ignored) { }
-        web.loadDataWithBaseURL(BASE, html, "text/html", "utf-8", null);
-        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("voice_on", false)) {
+        if (fbMode) {
+            String eu = fbEmbedUrl(fbUrl);
+            if (eu == null) { Toast.makeText(this, "رابط فيسبوك غير صالح", Toast.LENGTH_LONG).show(); shutdown(); return; }
+            web.loadUrl(eu);
+        } else {
+            web.loadDataWithBaseURL(BASE, html, "text/html", "utf-8", null);
+        }
+        if (!fbMode && getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("voice_on", false)) {
             final WebView chk = web;
             ui.postDelayed(() -> voiceCheck(chk, 0), 7000);
         }
@@ -1636,7 +1735,7 @@ public class PlayerService extends Service {
             }
             if (t != null && !t.isEmpty()) {
                 title = t.length() > 200 ? t.substring(0, 200) : t;
-                if (curId != null && !curId.equals(loggedId)) {
+                if (!fbMode && curId != null && !curId.equals(loggedId)) {
                     loggedId = curId;
                     logHistory(curId, title);
                 }
@@ -1731,6 +1830,7 @@ public class PlayerService extends Service {
     }
 
     private void destroyWeb() {
+        fbMode = false;
         poll.removeCallbacksAndMessages(null);
         hideMini();
         if (web != null) {

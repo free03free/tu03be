@@ -2258,6 +2258,13 @@ public class MainActivity extends Activity {
             if (u != null) toast(rejectMsg(u));
             return;
         }
+        if (PlayerService.parseFbUrl(u) != null) {
+            // فيسبوك: مشغّل وسيط فقط. تشغيل فوري بلا قائمة انتظار ولا أسماء ولا سجل
+            play(u, 0);
+            toast("بدأ تشغيل فيديو فيسبوك");
+            finish();
+            return;
+        }
         int sm = shareMode();
         boolean toQueue = PlayerService.active
                 && (sm == 1 || (sm == 0 && PlayerService.playingNow));
@@ -2378,7 +2385,7 @@ public class MainActivity extends Activity {
         if (u != null && PlayerService.isUnresolvedChannel(u)) {
             return "رابط القناة بصيغة @ غير مدعوم. افتح القناة ← «التشغيل الكامل» وانسخ رابط قائمة التشغيل، أو استخدم رابط /channel/UC…";
         }
-        return "الرابط غير صالح (يُقبل رابط فيديو أو قائمة تشغيل أو قناة من يوتيوب)";
+        return "الرابط غير صالح (يُقبل رابط يوتيوب، أو رابط فيديو عام من فيسبوك)";
     }
 
     private void toast(String s) {
