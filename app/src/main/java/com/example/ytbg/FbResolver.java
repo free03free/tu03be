@@ -44,22 +44,22 @@ final class FbResolver {
             "<meta[^>]+property=\"og:video(?::secure_url|:url)?\"[^>]+content=\"(https:[^\"]+)\"");
 
     /** يعيد {رابط mp4, العنوان أو ""} أو null. يُستدعى من خيط خلفي فقط. */
-    static String[] resolve(String startUrl) {
+    static String[] resolve(String startUrl, String playUa) {
         StringBuilder why = new StringBuilder();
         String[][] attempts = {
-                {CRAWLER_UA, "0"},   // صفحة المعاينة العامة (og:video) بلا كوكيز
                 {DESKTOP_UA, "1"},   // صفحة الويب العادية مع جلسة الدخول
-                {MOBILE_UA, "1"}     // نسخة الجوال
+                {MOBILE_UA, "1"},    // نسخة الجوال
+                {CRAWLER_UA, "0"}    // صفحة المعاينة العامة (og:video) بلا كوكيز
         };
         for (int i = 0; i < attempts.length; i++) {
-            String[] r = attempt(startUrl, attempts[i][0], "1".equals(attempts[i][1]), i == 2, why);
+            String[] r = attempt(startUrl, attempts[i][0], "1".equals(attempts[i][1]), i == 1, why, playUa);
             if (r != null) { lastWhy = ""; return r; }
         }
         lastWhy = why.toString();
         return null;
     }
 
-    private static String[] attempt(String startUrl, String ua, boolean withCookies, boolean mobileHost, StringBuilder why) {
+    private static String[] attempt(String startUrl, String ua, boolean withCookies, boolean mobileHost, StringBuilder why, String playUa) {
         try {
             String cur = startUrl;
             if (mobileHost) {
@@ -105,11 +105,17 @@ final class FbResolver {
                 break;
             }
             if (html == null) { why.append("[تحويلات كثيرة] "); return null; }
-            String mp4 = null;
+            java.util.ArrayList<String> cands = candidates(html, cur);
             Matcher om = OG_VIDEO.matcher(html);
-            if (om.find()) mp4 = android.text.Html.fromHtml(om.group(1)).toString();
-            if (mp4 == null) mp4 = pick(html, cur);
-            if (mp4 == null) { why.append("[لا رابط فيديو في الصفحة] "); return null; }
+            while (om.find()) cands.add(android.text.Html.fromHtml(om.group(1)).toString());
+            if (cands.isEmpty()) { why.append("[لا رابط فيديو في الصفحة] "); return null; }
+            String mp4 = null;
+            for (String cand : cands) {
+                String bad = probe(cand, playUa);
+                if (bad == null) { mp4 = cand; break; }
+                why.append(bad).append(' ');
+            }
+            if (mp4 == null) return null;
             String title = "";
             Matcher tm = TITLE.matcher(html);
             if (tm.find()) {
@@ -127,7 +133,9 @@ final class FbResolver {
         return key.contains("hd") ? 2 : 1;
     }
 
-    private static String pick(String html, String finalUrl) {
+    /** كل روابط الفيديو القريبة من الفيديو المطلوب، مرتبة من الأعلى جودة. */
+    private static java.util.ArrayList<String> candidates(String html, String finalUrl) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
         Matcher im = ID_IN_URL.matcher(finalUrl);
         String id = null;
         if (im.find()) id = im.group(1) != null ? im.group(1) : im.group(2);
@@ -140,40 +148,73 @@ final class FbResolver {
             }
         }
         Matcher m = URL_KEY.matcher(html);
-        int bestPos = -1, bestDist = Integer.MAX_VALUE;
-        String firstKey = null, firstUrl = null;
-        int firstPos = -1;
         java.util.ArrayList<int[]> pos = new java.util.ArrayList<>();
         java.util.ArrayList<String[]> val = new java.util.ArrayList<>();
+        int bestPos = -1, bestDist = Integer.MAX_VALUE, firstPos = -1;
         while (m.find()) {
             pos.add(new int[]{m.start()});
             val.add(new String[]{m.group(1), m.group(2)});
-            if (firstUrl == null) { firstKey = m.group(1); firstUrl = m.group(2); firstPos = m.start(); }
+            if (firstPos < 0) firstPos = m.start();
             if (anchor >= 0) {
                 int d = Math.abs(m.start() - anchor);
                 if (d < bestDist) { bestDist = d; bestPos = m.start(); }
             }
         }
-        if (firstUrl == null) return null;
-        int center;
-        if (anchor >= 0 && bestDist <= 12000) center = bestPos;
-        else if (id != null && anchor < 0 && pos.size() > 1) center = firstPos; // معرّف غير موجود في الصفحة: نأخذ أول نتيجة
-        else center = firstPos;
-        // ضمن الجوار القريب نفضّل أعلى جودة
-        String bestUrl = null;
-        int bestRank = -1;
-        for (int i = 0; i < pos.size(); i++) {
-            if (Math.abs(pos.get(i)[0] - center) > 2500) continue;
-            int r = rank(val.get(i)[0]);
-            if (r > bestRank) { bestRank = r; bestUrl = val.get(i)[1]; }
+        if (pos.isEmpty()) return out;
+        int center = (anchor >= 0 && bestDist <= 12000) ? bestPos : firstPos;
+        for (int want = 2; want >= 1; want--) {
+            for (int i = 0; i < pos.size(); i++) {
+                if (Math.abs(pos.get(i)[0] - center) > 2500) continue;
+                if (rank(val.get(i)[0]) != want) continue;
+                try {
+                    String u = String.valueOf(new org.json.JSONTokener("\"" + val.get(i)[1] + "\"").nextValue());
+                    if (u.startsWith("https://") && !out.contains(u)) out.add(u);
+                } catch (Exception ignored) { }
+            }
         }
-        if (bestUrl == null) bestUrl = firstUrl;
+        return out;
+    }
+
+    private static boolean mediaHost(String h) {
+        if (h == null) return false;
+        h = h.toLowerCase(Locale.US);
+        return h.endsWith("fbcdn.net") || h.endsWith("fbsbx.com") || h.endsWith("facebook.com") || h.endsWith("facebook.net");
+    }
+
+    /** يتحقق أن الرابط يعطي ملف فيديو فعلاً بنفس User-Agent الذي سيستعمله المشغّل. يعيد null إن صلح وإلا سبب الرفض. */
+    private static String probe(String mp4, String playUa) {
         try {
-            Object o = new org.json.JSONTokener("\"" + bestUrl + "\"").nextValue();
-            String out = String.valueOf(o);
-            return out.startsWith("https://") ? out : null;
+            String cur = mp4;
+            for (int hop = 0; hop < 4; hop++) {
+                URL u = new URL(cur);
+                if (!"https".equalsIgnoreCase(u.getProtocol()) || !mediaHost(u.getHost())) return "[ملف خارج نطاقات فيسبوك]";
+                HttpURLConnection c = (HttpURLConnection) u.openConnection();
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(10000);
+                if (playUa != null) c.setRequestProperty("User-Agent", playUa);
+                c.setRequestProperty("Range", "bytes=0-2047");
+                int code = c.getResponseCode();
+                if (code >= 300 && code < 400) {
+                    String loc = c.getHeaderField("Location");
+                    c.disconnect();
+                    if (loc == null) return "[تحويل بلا وجهة]";
+                    cur = new URL(u, loc).toString();
+                    continue;
+                }
+                if (code != 200 && code != 206) { c.disconnect(); return "[ملف: HTTP " + code + "]"; }
+                InputStream in = c.getInputStream();
+                byte[] b = new byte[64];
+                int n = 0, r;
+                while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+                in.close();
+                c.disconnect();
+                String head = new String(b, 0, n, "ISO-8859-1");
+                return head.indexOf("ftyp") >= 0 || head.indexOf("moov") >= 0 ? null : "[الرابط ليس ملف فيديو]";
+            }
+            return "[تحويلات كثيرة للملف]";
         } catch (Exception e) {
-            return null;
+            return "[خطأ فحص الملف]";
         }
     }
 }

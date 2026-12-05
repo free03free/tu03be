@@ -1757,8 +1757,9 @@ public class PlayerService extends Service {
             fbFallbackDone = true; // نمنع الرجوع التلقائي أثناء الاستخراج
             final int gen = ++fbGen;
             final String target = fbUrl;
+            final String wvUa = web.getSettings().getUserAgentString();
             new Thread(() -> {
-                final String[] r = FbResolver.resolve(target);
+                final String[] r = FbResolver.resolve(target, wvUa);
                 ui.post(() -> {
                     if (gen != fbGen || web == null || !fbMode) return;
                     fbWait = 0;
