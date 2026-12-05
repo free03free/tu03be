@@ -221,10 +221,11 @@ public class PlayerService extends Service {
     /** يحوّل عنصر <video> في صفحة فيسبوك إلى كائن player بنفس واجهة مشغّل يوتيوب، فتعمل بقية الأوامر كما هي. */
     private static final String FB_SHIM =
             "(function(){try{"
-            + "function fit(v){try{if(location.pathname.indexOf('/plugins/')===0||document.body.getAttribute('data-own'))return;var d=document;"
+            + "function iso(){try{if(location.pathname.indexOf('/plugins/')===0||document.body.getAttribute('data-own'))return;var d=document;"
             + "if(!d.getElementById('__ytbgfit')){var st=d.createElement('style');st.id='__ytbgfit';"
             + "st.textContent='html,body{background:#000!important;overflow:hidden!important}*{visibility:hidden!important}video{visibility:visible!important}';"
-            + "d.head.appendChild(st);}"
+            + "d.head.appendChild(st);}}catch(x){}}"
+            + "function fit(v){try{if(location.pathname.indexOf('/plugins/')===0||document.body.getAttribute('data-own'))return;var d=document;iso();"
             + "var b=d.body;b.style.transform='none';v.scrollIntoView({block:'center',inline:'center'});"
             + "var r=v.getBoundingClientRect(),W=window.innerWidth,H=window.innerHeight;"
             + "if(r.width<20||r.height<20)return;var k=Math.min(W/r.width,H/r.height);"
@@ -264,7 +265,7 @@ public class PlayerService extends Service {
             + "v.addEventListener('volumechange',function(){if(v.muted)v.muted=false;});"
             + "v.addEventListener('play',function(){if(v.muted)v.muted=false;});"
             + "window.player=P;v.muted=false;P.playVideo();fit(v);}"
-            + "var O=window.player;"
+            + "iso();var O=window.player;"
             + "if(O&&O.__fb&&document.contains(O.__v)){"
             + "if(!O.__id){var t=byId();if(t){if(t!==O.__v){O.__v.pause();build(t,true);return;}O.__id=1;}}"
             + "if(O.__v.muted)O.__v.muted=false;fit(O.__v);return;}"
@@ -1752,7 +1753,10 @@ public class PlayerService extends Service {
                     if (gen != fbGen || web == null || !fbMode) return;
                     fbWait = 0;
                     if (r != null) loadFbOwn(r[0], r[1]);
-                    else loadFbPage(target);
+                    else {
+                        Toast.makeText(PlayerService.this, "تعذّر استخراج الفيديو " + FbResolver.lastWhy + "— جارٍ تجربة طريقة بديلة", Toast.LENGTH_LONG).show();
+                        loadFbPage(target);
+                    }
                 });
             }, "fb-resolve").start();
         } else {

@@ -34,33 +34,66 @@ final class FbResolver {
         return h.equals("fb.watch") || h.equals("facebook.com") || h.endsWith(".facebook.com");
     }
 
+    /** سبب آخر فشل (للتشخيص الظاهر للمستخدم). */
+    static volatile String lastWhy = "";
+
+    private static final String CRAWLER_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+    private static final String MOBILE_UA =
+            "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+    private static final Pattern OG_VIDEO = Pattern.compile(
+            "<meta[^>]+property=\"og:video(?::secure_url|:url)?\"[^>]+content=\"(https:[^\"]+)\"");
+
     /** يعيد {رابط mp4, العنوان أو ""} أو null. يُستدعى من خيط خلفي فقط. */
     static String[] resolve(String startUrl) {
+        StringBuilder why = new StringBuilder();
+        String[][] attempts = {
+                {CRAWLER_UA, "0"},   // صفحة المعاينة العامة (og:video) بلا كوكيز
+                {DESKTOP_UA, "1"},   // صفحة الويب العادية مع جلسة الدخول
+                {MOBILE_UA, "1"}     // نسخة الجوال
+        };
+        for (int i = 0; i < attempts.length; i++) {
+            String[] r = attempt(startUrl, attempts[i][0], "1".equals(attempts[i][1]), i == 2, why);
+            if (r != null) { lastWhy = ""; return r; }
+        }
+        lastWhy = why.toString();
+        return null;
+    }
+
+    private static String[] attempt(String startUrl, String ua, boolean withCookies, boolean mobileHost, StringBuilder why) {
         try {
             String cur = startUrl;
+            if (mobileHost) {
+                URL su = new URL(cur);
+                if ("www.facebook.com".equalsIgnoreCase(su.getHost()) || "facebook.com".equalsIgnoreCase(su.getHost())) {
+                    cur = cur.replaceFirst("://(www\\.)?facebook\\.com", "://m.facebook.com");
+                }
+            }
             String html = null;
             for (int hop = 0; hop < 7; hop++) {
                 URL u = new URL(cur);
-                if (!"https".equalsIgnoreCase(u.getProtocol()) || !fbHost(u.getHost())) return null;
+                if (!"https".equalsIgnoreCase(u.getProtocol()) || !fbHost(u.getHost())) { why.append("[تحويل لنطاق غير فيسبوك] "); return null; }
                 HttpURLConnection c = (HttpURLConnection) u.openConnection();
                 c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(12000);
-                c.setRequestProperty("User-Agent", DESKTOP_UA);
+                c.setRequestProperty("User-Agent", ua);
                 c.setRequestProperty("Accept", "text/html,application/xhtml+xml");
                 c.setRequestProperty("Accept-Language", "ar,en;q=0.8");
-                String ck = null;
-                try { ck = CookieManager.getInstance().getCookie(cur); } catch (Exception ignored) { }
-                if (ck != null && !ck.isEmpty()) c.setRequestProperty("Cookie", ck);
+                if (withCookies) {
+                    String ck = null;
+                    try { ck = CookieManager.getInstance().getCookie(cur); } catch (Exception ignored) { }
+                    if (ck != null && !ck.isEmpty()) c.setRequestProperty("Cookie", ck);
+                }
                 int code = c.getResponseCode();
                 if (code >= 300 && code < 400) {
                     String loc = c.getHeaderField("Location");
                     c.disconnect();
-                    if (loc == null) return null;
+                    if (loc == null) { why.append("[تحويل بلا وجهة] "); return null; }
                     cur = new URL(u, loc).toString();
+                    if (cur.contains("/login")) { why.append("[يطلب تسجيل دخول] "); return null; }
                     continue;
                 }
-                if (code != 200) { c.disconnect(); return null; }
+                if (code != 200) { c.disconnect(); why.append("[HTTP ").append(code).append("] "); return null; }
                 InputStream in = c.getInputStream();
                 ByteArrayOutputStream bo = new ByteArrayOutputStream();
                 byte[] buf = new byte[16384];
@@ -71,9 +104,12 @@ final class FbResolver {
                 html = bo.toString("UTF-8");
                 break;
             }
-            if (html == null) return null;
-            String mp4 = pick(html, cur);
-            if (mp4 == null) return null;
+            if (html == null) { why.append("[تحويلات كثيرة] "); return null; }
+            String mp4 = null;
+            Matcher om = OG_VIDEO.matcher(html);
+            if (om.find()) mp4 = android.text.Html.fromHtml(om.group(1)).toString();
+            if (mp4 == null) mp4 = pick(html, cur);
+            if (mp4 == null) { why.append("[لا رابط فيديو في الصفحة] "); return null; }
             String title = "";
             Matcher tm = TITLE.matcher(html);
             if (tm.find()) {
@@ -82,6 +118,7 @@ final class FbResolver {
             }
             return new String[]{mp4, title};
         } catch (Exception e) {
+            why.append("[خطأ شبكة] ");
             return null;
         }
     }
