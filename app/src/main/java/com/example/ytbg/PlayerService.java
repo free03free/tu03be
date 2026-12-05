@@ -405,6 +405,14 @@ public class PlayerService extends Service {
             if (web == null) return;
             if (fbMode) {
                 web.evaluateJavascript(FB_SHIM, null);
+                fbDiag++;
+                if ((fbDiag == 10 || fbDiag == 25) && !playingNow) {
+                    web.evaluateJavascript(
+                            "(function(){var v=document.querySelector('video');if(!v)return 'لا يوجد عنصر فيديو';var e=v.error;"
+                                    + "return 'rs='+v.readyState+' ns='+v.networkState+' paused='+v.paused+' muted='+v.muted+' t='+Math.round(v.currentTime)"
+                                    + "+(e?(' err='+e.code+(e.message?(':'+e.message):'')):'')+' host='+((v.currentSrc||'').split('/')[2]||'-');})()",
+                            val -> Toast.makeText(PlayerService.this, "فحص الفيديو: " + val, Toast.LENGTH_LONG).show());
+                }
                 // إن لم يظهر عنصر فيديو خلال ~12 ثانية من مشغّل التضمين، نجرّب فتح الرابط الأصلي نفسه (يفيد مع fb.watch)
                 if (!playerReady && fbOrig != null) {
                     fbWait++;
@@ -1562,6 +1570,7 @@ public class PlayerService extends Service {
     }
 
     private int fbGen = 0;
+    private int fbDiag = 0;
 
     /** صفحة مشغّل نظيفة فيها الفيديو المشارَك وحده. */
     private void loadFbOwn(String mp4, String ttl) {
@@ -1571,7 +1580,7 @@ public class PlayerService extends Service {
                 + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}"
                 + "video{width:100%;height:100%;object-fit:contain;background:#000}</style></head>"
                 + "<body data-own='1'><video id='v' src='" + android.text.TextUtils.htmlEncode(mp4)
-                + "' autoplay playsinline></video></body></html>";
+                + "' autoplay playsinline preload='auto'></video></body></html>";
         web.loadDataWithBaseURL(BASE, page, "text/html", "utf-8", null);
     }
 
@@ -1602,6 +1611,7 @@ public class PlayerService extends Service {
         fbMode = fbUrl != null;
         fbOrig = fbUrl;
         fbWait = 0;
+        fbDiag = 0;
         fbFallbackDone = false;
         if (fbMode) title = "فيديو فيسبوك";
         playerReady = false;
