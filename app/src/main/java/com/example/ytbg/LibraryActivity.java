@@ -199,6 +199,8 @@ public class LibraryActivity extends Activity {
         TextView title = label("المكتبة", 18, red, true);
         title.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        top.addView(iconBtn("\u2B07", fg, v -> startActivity(new Intent(this, OfflineActivity.class))),
+                new LinearLayout.LayoutParams(dp(44), dp(48)));
         top.addView(iconBtn("\u2715", fg, v -> finish()), new LinearLayout.LayoutParams(dp(44), dp(48)));
         root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
 

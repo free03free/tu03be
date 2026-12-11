@@ -17,6 +17,7 @@
 
     <!-- لازم ليتمكن التطبيق من إيجاد خدمة التعرف على الكلام (البحث الصوتي) في أندرويد 11+ -->
     <queries>
+        <package android:name="com.google.android.youtube" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
@@ -57,6 +58,24 @@
             android:name=".LibraryActivity"
             android:exported="false"
             android:launchMode="singleTop" />
+
+        <activity
+            android:name=".OfflineActivity"
+            android:label="تنزيل للمشاهدة لاحقًا"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".OfflineAudioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <activity
             android:name=".MainActivity"
