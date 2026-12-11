@@ -75,7 +75,7 @@ public class OfflineActivity extends Activity {
         title.setTextSize(20);
         root.addView(title);
         input = new EditText(this);
-        input.setHint("الصق رابط فيديو فيسبوك أو رابط mp4 مباشر");
+        input.setHint("الصق رابط فيسبوك أو mp4 (روابط يوتيوب تُفتح في تطبيقه)");
         input.setSingleLine(true);
         root.addView(input);
         root.addView(button("تنزيل", v -> add(input.getText().toString())));
@@ -154,21 +154,36 @@ public class OfflineActivity extends Activity {
         final String url = m.group();
         final String ua = WebSettings.getDefaultUserAgent(this);
         input.setText("");
+        String h0 = String.valueOf(Uri.parse(url).getHost()).toLowerCase(Locale.US);
+        if (h0.equals("youtu.be") || h0.equals("youtube.com") || h0.endsWith(".youtube.com")) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(YT));
+                toast("اضغط «تنزيل» في يوتيوب واختر الدقة");
+            } catch (Exception e) {
+                toast("تطبيق يوتيوب غير مثبّت");
+            }
+            return;
+        }
         toast("جارٍ فحص الرابط…");
         new Thread(() -> {
-            String file = null, title = "";
+            String file = null, title = "", sd = null;
             String host = String.valueOf(Uri.parse(url).getHost()).toLowerCase(Locale.US);
             if (host.equals("fb.watch") || host.equals("facebook.com") || host.endsWith(".facebook.com")) {
                 String[] r = FbResolver.resolve(url, ua);
-                if (r != null) { file = r[0]; title = r[1]; }
+                if (r != null) { file = r[0]; title = r[1]; sd = FbResolver.lastSd; }
             } else if (isVideo(url, ua)) {
                 file = url;
                 title = Uri.parse(url).getLastPathSegment();
             }
-            final String f = file, t = title;
+            final String f = file, t = title, low = sd;
             h.post(() -> {
                 if (f == null) toast("لا يمكن تنزيل هذا الرابط (فيسبوك أو ملف فيديو مباشر فقط)");
-                else enqueue(f, t, ua);
+                else if (low == null || isFinishing()) enqueue(f, t, ua);
+                else new AlertDialog.Builder(this)
+                        .setTitle("اختر الدقة")
+                        .setItems(new String[]{"عالية HD", "عادية SD (حجم أقل)"},
+                                (d, which) -> enqueue(which == 0 ? f : low, t, ua))
+                        .show();
             });
         }).start();
     }

@@ -37,6 +37,11 @@ final class FbResolver {
     /** سبب آخر فشل (للتشخيص الظاهر للمستخدم). */
     static volatile String lastWhy = "";
 
+    /** رابط الدقة العادية إذا كان الرابط المُعاد عالي الدقة، وإلا null. */
+    static volatile String lastSd;
+    private static final java.util.Set<String> hdUrls = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    private static final java.util.Set<String> sdUrls = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
     private static final String CRAWLER_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
     private static final String MOBILE_UA =
             "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
@@ -46,6 +51,7 @@ final class FbResolver {
     /** يعيد {رابط mp4, العنوان أو ""} أو null. يُستدعى من خيط خلفي فقط. */
     static String[] resolve(String startUrl, String playUa) {
         StringBuilder why = new StringBuilder();
+        lastSd = null;
         String[][] attempts = {
                 {DESKTOP_UA, "1"},   // صفحة الويب العادية مع جلسة الدخول
                 {MOBILE_UA, "1"},    // نسخة الجوال
@@ -116,6 +122,15 @@ final class FbResolver {
                 why.append(bad).append(' ');
             }
             if (mp4 == null) return null;
+            lastSd = null;
+            if (hdUrls.contains(mp4)) {
+                for (String cand : cands) {
+                    if (sdUrls.contains(cand) && !hdUrls.contains(cand) && probe(cand, playUa) == null) {
+                        lastSd = cand;
+                        break;
+                    }
+                }
+            }
             String title = "";
             Matcher tm = TITLE.matcher(html);
             if (tm.find()) {
@@ -169,6 +184,7 @@ final class FbResolver {
                 try {
                     String u = String.valueOf(new org.json.JSONTokener("\"" + val.get(i)[1] + "\"").nextValue());
                     if (u.startsWith("https://") && !out.contains(u)) out.add(u);
+                    (want == 2 ? hdUrls : sdUrls).add(u);
                 } catch (Exception ignored) { }
             }
         }
