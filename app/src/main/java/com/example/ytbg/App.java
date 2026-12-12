@@ -52,7 +52,8 @@ public class App extends Application implements Application.ActivityLifecycleCal
         float dp = getResources().getDisplayMetrics().density;
         GradientDrawable frame = new GradientDrawable();
         frame.setColor(0x33FFC107);
-        frame.setStroke((int) (4 * dp), 0xFFFF9800);
+        boolean big = getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getBoolean("tv_big", false);
+        frame.setStroke((int) ((big ? 8 : 4) * dp), 0xFFFF9800);
         frame.setCornerRadius(8 * dp);
         marked = now;
         previous = now.getForeground();

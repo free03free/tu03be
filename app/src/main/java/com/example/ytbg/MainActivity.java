@@ -1574,7 +1574,9 @@ public class MainActivity extends Activity {
         secPlay.addView(text("يعمل في صفحة يوتيوب وفي التشغيل بالخلفية (يُطبَّق عند بدء كل تشغيل، فأعد التشغيل بعد تغيير الإعداد). هذا فلترة للإشارة وليس فصلًا بالذكاء الاصطناعي: يُضعف الموسيقى والمؤثرات كثيرًا لكنه لا يزيل موسيقى مدمجة تحت صوت المتحدث بالكامل.", 12, cSub, false), lp(WC, WC, 8));
         secPlay.addView(text("هذه الميزات تتصل بخوادم خارجية (DeArrow وSponsorBlock على sponsor.ajay.app، والعدّاد على returnyoutubedislikeapi.com) وتعمل في صفحة يوتيوب فقط. العدّاد يرسل معرّف الفيديو نفسه. تخطي الصمت قد لا يعمل على كل الأجهزة، فأطفئه إن لاحظت انقطاعًا في الصوت.", 12, cSub, false), lp(WC, WC, 8));
         heading(secRemote, "تنقل الريموت وريموت الهاتف (مثل YouTube TV)");
-        addSwitch(secRemote, "التنقل بأسهم الريموت داخل صفحة يوتيوب مع إطار تحديد حول العنصر", prefs.getBoolean("tv_nav", false),
+        addSwitch(secRemote, "إطار تحديد كبير (للجلوس بعيدًا عن الشاشة)", prefs.getBoolean("tv_big", false),
+                (cb, on) -> prefs.edit().putBoolean("tv_big", on).apply());
+        addSwitch(secRemote, "التنقل بأسهم الريموت داخل صفحة يوتيوب مع إطار تحديد حول العنصر", prefs.getBoolean("tv_nav", true),
                 (cb, on) -> prefs.edit().putBoolean("tv_nav", on).apply());
         cycleButton(secRemote, "لون إطار التحديد", "tv_ring", new String[]{"أصفر", "أخضر", "سماوي", "أبيض"});
         secRemote.addView(text("الأسهم تحرّك التحديد، وOK يضغط العنصر، والسهم لأعلى عند أول الصفحة ينقل التحديد إلى الشريط العلوي.", 12, cSub, false), lp(WC, WC, 8));
@@ -1591,7 +1593,7 @@ public class MainActivity extends Activity {
             cycleButton(secRemote, RemoteControl.GROUP_TITLES[gi], RemoteControl.GROUP_KEYS[gi], RemoteControl.PAIR_LABELS);
         }
         heading(secRemote, "أزرار عامة");
-        cycleButton(secRemote, "ضغط OK المطوّل (في ملء الشاشة)", "ok_long", new String[]{"بلا وظيفة (الافتراضي)", "تبديل السرعة", "إعجاب"});
+        cycleButton(secRemote, "ضغط OK المطوّل (في ملء الشاشة)", "ok_long", new String[]{"قائمة خيارات الفيديو (الافتراضي)", "تبديل السرعة", "إعجاب", "بلا وظيفة"});
         addSwitch(secRemote, "أزرار الأرقام 0–9 تقفز إلى 0%–90% من الفيديو (في ملء الشاشة)", prefs.getBoolean("num_seek", false),
                 (cb, on) -> prefs.edit().putBoolean("num_seek", on).apply());
         addSwitch(secRemote, "الخروج بضغطتَي رجوع (تفاديًا للخروج بالخطأ)", prefs.getBoolean("back_double", false),

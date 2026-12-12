@@ -1791,6 +1791,10 @@ public class BrowserActivity extends Activity {
 
     private static final float[] SIL_SPEEDS = {2f, 2.5f, 3f, 4f};
 
+    private boolean prefD(String k, boolean def) {
+        return getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getBoolean(k, def);
+    }
+
     private boolean prefB(String k) {
         return getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getBoolean(k, false);
     }
@@ -1896,14 +1900,14 @@ public class BrowserActivity extends Activity {
             "(function(){var w=window;\n"
             + "var st=document.getElementById('__ytbgtv');\n"
             + "if(!st){st=document.createElement('style');st.id='__ytbgtv';(document.head||document.documentElement).appendChild(st);}\n"
-            + "st.textContent='.__tvf{outline:4px solid %RING% !important;outline-offset:-2px !important;border-radius:10px !important;box-shadow:0 0 0 6px rgba(255,255,255,.25) !important}';\n"
+            + "st.textContent='.__tvf{outline:%W%px solid %RING% !important;outline-offset:-2px !important;border-radius:10px !important;box-shadow:0 0 0 6px rgba(255,255,255,.25) !important}';\n"
             + "if(!w.__tvInit){w.__tvInit=1;\n"
-            + "var SEL=\"a[href],button,[role=button],[role=tab],[role=link],input,select,textarea,[tabindex]:not([tabindex='-1'])\";\n"
+            + "var SEL=\"video,a[href],button,[role=button],[role=tab],[role=link],input,select,textarea,[tabindex]:not([tabindex='-1'])\";\n"
             + "var cur=null;\n"
             + "function vis(e){var r=e.getBoundingClientRect();if(r.width<10||r.height<10)return false;\n"
             + " if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)return false;\n"
             + " var cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'&&cs.opacity!=='0'&&!e.disabled;}\n"
-            + "function list(){var a=document.querySelectorAll(SEL),o=[];for(var i=0;i<a.length;i++){if(vis(a[i]))o.push(a[i]);}return o;}\n"
+            + "function list(){var a=document.querySelectorAll(SEL),o=[],seen={};for(var i=0;i<a.length;i++){if(vis(a[i])){var h=a[i].tagName==='A'?a[i].href:'';if(h&&seen[h])continue;if(h)seen[h]=1;o.push(a[i]);}}return o;}\n"
             + "function mark(e){if(cur)cur.classList.remove('__tvf');cur=e;\n"
             + " if(e){e.classList.add('__tvf');try{e.focus({preventScroll:true});}catch(x){}\n"
             + "  var r=e.getBoundingClientRect();if(r.top<80||r.bottom>innerHeight-60){e.scrollIntoView({block:'center',inline:'nearest'});}}}\n"
@@ -1912,21 +1916,23 @@ public class BrowserActivity extends Activity {
             + " if(ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&(d==='left'||d==='right')){\n"
             + "  try{var p=ae.selectionStart;p+=(d==='left'?-1:1);p=Math.max(0,Math.min(ae.value.length,p));ae.setSelectionRange(p,p);}catch(x){}\n"
             + "  return 'caret';}\n"
-            + " if(d==='ok'){if(cur&&document.contains(cur)){cur.click();return 'click';}return 'none';}\n"
+            + "if(cur&&cur.tagName==='VIDEO'&&document.contains(cur)){if(d==='ok'){cur.paused?cur.play():cur.pause();return 'vid';}if(d==='left'||d==='right'){cur.currentTime=Math.max(0,cur.currentTime+(d==='right'?10:-10));return 'seek';}}\n"
+            + "if(d==='ok'){if(cur&&document.contains(cur)){cur.click();return 'click';}return 'none';}\n"
             + " var all=list();if(!all.length)return 'none';\n"
             + " var i,r,best=null,bd=1e12;\n"
-            + " if(!cur||!document.contains(cur)||!vis(cur)){\n"
+            + " if(!cur||!document.contains(cur)||(!w.__tvH&&!vis(cur))){\n"
             + "  for(i=0;i<all.length;i++){r=all[i].getBoundingClientRect();var dd=r.top*2+Math.abs(r.left+r.width/2-innerWidth/2);if(dd<bd){bd=dd;best=all[i];}}\n"
             + "  mark(best);return 'init';}\n"
             + " var c=cur.getBoundingClientRect(),cx=c.left+c.width/2,cy=c.top+c.height/2,bs=1e12;\n"
             + " for(i=0;i<all.length;i++){var e=all[i];if(e===cur||cur.contains(e)||e.contains(cur))continue;\n"
             + "  r=e.getBoundingClientRect();var x=r.left+r.width/2,y=r.top+r.height/2,dx=x-cx,dy=y-cy,pri,sec;\n"
-            + "  if(d==='right'){if(dx<=4)continue;pri=dx;sec=Math.abs(dy);}\n"
-            + "  else if(d==='left'){if(dx>=-4)continue;pri=-dx;sec=Math.abs(dy);}\n"
+            + "  if(d==='right'){if(dx<=4)continue;if(Math.abs(dy)>Math.max(c.height,r.height)*0.8)continue;pri=dx;sec=Math.abs(dy);}\n"
+            + "  else if(d==='left'){if(dx>=-4)continue;if(Math.abs(dy)>Math.max(c.height,r.height)*0.8)continue;pri=-dx;sec=Math.abs(dy);}\n"
             + "  else if(d==='down'){if(dy<=4)continue;pri=dy;sec=Math.abs(dx);}\n"
             + "  else{if(dy>=-4)continue;pri=-dy;sec=Math.abs(dx);}\n"
             + "  var s=pri+sec*2.2;if(s<bs){bs=s;best=e;}}\n"
             + " if(best){mark(best);return 'moved';}\n"
+            + "if((d==='left'||d==='right')&&!w.__tvH){var p=cur.parentElement;while(p&&p!==document.body){if(p.scrollWidth>p.clientWidth+8&&/(auto|scroll)/.test(getComputedStyle(p).overflowX)){var x0=p.scrollLeft;p.scrollBy(d==='right'?p.clientWidth*0.7:-p.clientWidth*0.7,0);if(Math.abs(p.scrollLeft-x0)>2){w.__tvH=1;var rr=w.__tvNav(d);w.__tvH=0;if(rr==='moved')return rr;p.scrollLeft=x0;return 'edge';}}p=p.parentElement;}}\n"
             + " if(d==='down'||d==='up'){var y0=scrollY;scrollBy(0,d==='down'?innerHeight*0.7:-innerHeight*0.7);\n"
             + "  if(Math.abs(scrollY-y0)<2)return d==='up'?'edge-up':'edge';return 'scrolled';}\n"
             + " return 'edge';};\n"
@@ -1946,7 +1952,7 @@ public class BrowserActivity extends Activity {
     /** d من قائمة ثابتة فقط: up/down/left/right/ok. */
     private void tvNav(final String d) {
         if (web == null) return;
-        web.evaluateJavascript(TV_JS.replace("%RING%", tvRing()) + ";window.__tvNav('" + d + "')", val -> {
+        web.evaluateJavascript(TV_JS.replace("%RING%", tvRing()).replace("%W%", prefB("tv_big") ? "9" : "4") + ";window.__tvNav('" + d + "')", val -> {
             if (val != null && val.contains("edge-up")) focusTopBar();
         });
     }
@@ -3175,6 +3181,7 @@ public class BrowserActivity extends Activity {
     /** مفاتيح الوسائط دائمًا، ومفاتيح الأسهم/Enter/PageUp/PageDown فقط أثناء ملء الشاشة أو البطاقات (دون حقول الإدخال). */
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if (remoteExtras(e)) return true;
         if (web != null && fsView == null && browseView == null) {
             int kk = e.getKeyCode();
             boolean dpad = kk == android.view.KeyEvent.KEYCODE_DPAD_UP || kk == android.view.KeyEvent.KEYCODE_DPAD_DOWN
@@ -3191,7 +3198,7 @@ public class BrowserActivity extends Activity {
                     }
                     return super.dispatchKeyEvent(e);
                 }
-                if (prefB("tv_nav") && !(getCurrentFocus() instanceof android.widget.EditText)) {
+                if (prefD("tv_nav", true) && !(getCurrentFocus() instanceof android.widget.EditText)) {
                     if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
                         if (kk == android.view.KeyEvent.KEYCODE_DPAD_CENTER) {
                             if (e.getRepeatCount() == 0) tvNav("ok");
@@ -3223,16 +3230,16 @@ public class BrowserActivity extends Activity {
                 if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) seekPct(k - android.view.KeyEvent.KEYCODE_0);
                 return true;
             }
-            int okLong = getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getInt("ok_long", 0);
+            int okLong = getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE).getInt("ok_long", 0); // 0 = قائمة الخيارات، 1 سرعة، 2 إعجاب، 3 بلا وظيفة
             boolean okKey = k == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k == android.view.KeyEvent.KEYCODE_ENTER
                     || k == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER || k == android.view.KeyEvent.KEYCODE_BUTTON_A
                     || k == android.view.KeyEvent.KEYCODE_SPACE;
-            if (okLong != 0 && okKey && padMode && !typing) {
+            if (okLong != 3 && okKey && padMode && !typing) {
                 if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
                     if (e.getRepeatCount() == 0) okLongDone = false;
                     else if (e.getRepeatCount() == 1 && !okLongDone) {
                         okLongDone = true;
-                        onRemote(okLong == 1 ? RemoteControl.SPEED_TOGGLE : RemoteControl.LIKE);
+                        { if (okLong == 0) quickMenu(); else onRemote(okLong == 1 ? RemoteControl.SPEED_TOGGLE : RemoteControl.LIKE); }
                     }
                 } else if (e.getAction() == android.view.KeyEvent.ACTION_UP) {
                     if (!okLongDone) onRemote(RemoteControl.PLAY_PAUSE);
@@ -3244,7 +3251,8 @@ public class BrowserActivity extends Activity {
                 cmd = RemoteControl.padKeyToCmd(k);
                 int m = RemoteControl.mappedCmd(this, k);
                 if (m != 0) cmd = m;
-                else if (k == android.view.KeyEvent.KEYCODE_DPAD_UP || k == android.view.KeyEvent.KEYCODE_DPAD_DOWN) cmd = 0;
+                else if (k == android.view.KeyEvent.KEYCODE_DPAD_UP) cmd = RemoteControl.VOL_UP;
+                else if (k == android.view.KeyEvent.KEYCODE_DPAD_DOWN) cmd = RemoteControl.VOL_DOWN;
                 // أزرار أجهزة الألعاب: B / Esc = رجوع
                 if (cmd == 0 && (k == android.view.KeyEvent.KEYCODE_BUTTON_B || k == android.view.KeyEvent.KEYCODE_ESCAPE)) {
                     if (e.getAction() == android.view.KeyEvent.ACTION_UP) onBackPressed();
@@ -3257,6 +3265,151 @@ public class BrowserActivity extends Activity {
             }
         }
         return super.dispatchKeyEvent(e);
+    }
+
+    // ---------- إضافات ريموت الأشعة تحت الحمراء ----------
+    private static final String HELP_TEXT =
+            "• الأسهم: تحريك الإطار بين العناصر، وOK للفتح.\n"
+            + "• على الفيديو: OK تشغيل/إيقاف، يمين/يسار تقديم وترجيع 10 ثوانٍ.\n"
+            + "• ملء الشاشة: يمين/يسار تنقل بين الفيديوهات، أعلى/أسفل الصوت، OK تشغيل/إيقاف.\n"
+            + "• ضغطة طويلة على OK (ملء الشاشة) أو زر القائمة: قائمة خيارات الفيديو.\n"
+            + "• الأحمر: الرئيسية  •  الأخضر: بحث  •  الأصفر: التنزيلات  •  الأزرق: الإعدادات.\n"
+            + "• INFO أو HELP: هذه المساعدة.\n"
+            + "• رجوع: العودة خطوة.";
+
+    /** يعالج أزرار القائمة والمعلومات والألوان. يعيد true إذا استهلك الحدث. */
+    private boolean remoteExtras(android.view.KeyEvent e) {
+        if (web == null) return false;
+        int k = e.getKeyCode();
+        boolean menu = k == android.view.KeyEvent.KEYCODE_MENU;
+        boolean help = k == android.view.KeyEvent.KEYCODE_INFO || k == android.view.KeyEvent.KEYCODE_HELP;
+        boolean color = k == android.view.KeyEvent.KEYCODE_PROG_RED || k == android.view.KeyEvent.KEYCODE_PROG_GREEN
+                || k == android.view.KeyEvent.KEYCODE_PROG_YELLOW || k == android.view.KeyEvent.KEYCODE_PROG_BLUE;
+        if (!menu && !help && !color) return false;
+        if (e.getAction() != android.view.KeyEvent.ACTION_UP) return true;
+        if (menu) quickMenu();
+        else if (help) showHelp();
+        else if (k == android.view.KeyEvent.KEYCODE_PROG_RED) web.loadUrl(HOME);
+        else if (k == android.view.KeyEvent.KEYCODE_PROG_GREEN) searchDialog();
+        else if (k == android.view.KeyEvent.KEYCODE_PROG_YELLOW) startActivity(new Intent(this, OfflineActivity.class));
+        else openSettings();
+        return true;
+    }
+
+    private void showHelp() {
+        new android.app.AlertDialog.Builder(this).setTitle("مساعدة الريموت")
+                .setMessage(HELP_TEXT).setPositiveButton("إغلاق", null).show();
+    }
+
+    /** يضغط أول زر ظاهر يطابق وصفه أو نصه التعبير المعطى. */
+    private void pageClick(String regex, final String fail) {
+        web.evaluateJavascript("(function(r){var re=new RegExp(r,'i');var a=document.querySelectorAll('button,a,[role=button]');"
+                + "for(var i=0;i<a.length;i++){var t=(a[i].getAttribute('aria-label')||'')+' '+(a[i].textContent||'');"
+                + "var b=a[i].getBoundingClientRect();if(b.width>0&&b.height>0&&re.test(t)){a[i].click();return 'ok';}}return '';})("
+                + org.json.JSONObject.quote(regex) + ")",
+                val -> { if (val == null || !val.contains("ok")) say(fail); });
+    }
+
+    private void quickMenu() {
+        final String[] names = {"👍 إعجاب", "👎 عدم إعجاب", "⏩ سرعة أعلى", "⏪ سرعة أقل", "🔤 الترجمة", "💬 التعليقات",
+                "ℹ️ الوصف", "⬇ تنزيل في يوتيوب الرسمي", "🔍 بحث", "🏠 الرئيسية", "📁 التنزيلات (دون إنترنت)",
+                "⚙ الإعدادات", "🎛 اختبار أزرار الريموت", "❓ مساعدة"};
+        new android.app.AlertDialog.Builder(this).setTitle("خيارات")
+                .setItems(names, (d, i) -> {
+                    switch (i) {
+                        case 0: clickLike(false); break;
+                        case 1: clickLike(true); break;
+                        case 2: onRemote(RemoteControl.SPEED_UP); break;
+                        case 3: onRemote(RemoteControl.SPEED_DOWN); break;
+                        case 4: pageClick("caption|subtitle|ترجمة|cc", "تعذّر العثور على زر الترجمة"); break;
+                        case 5:
+                            web.evaluateJavascript("(function(){var c=document.querySelector('ytm-comments-entry-point-header-renderer,ytd-comments,#comments');"
+                                    + "if(!c)return '';c.scrollIntoView({block:'center'});var b=c.querySelector('button,a,[role=button]');if(b)b.click();return 'ok';})()",
+                                    val -> { if (val == null || !val.contains("ok")) say("افتح فيديو أولًا"); });
+                            break;
+                        case 6: pageClick("description|الوصف|المزيد|more", "تعذّر العثور على الوصف"); break;
+                        case 7: openInYoutubeApp(); break;
+                        case 8: searchDialog(); break;
+                        case 9: web.loadUrl(HOME); break;
+                        case 10: startActivity(new Intent(this, OfflineActivity.class)); break;
+                        case 11: openSettings(); break;
+                        case 12: remoteTest(); break;
+                        default: showHelp(); break;
+                    }
+                }).show();
+    }
+
+    private static final String[] KB_AR = {"ضصثقفغعهخحج", "شسيبلاتنمكط", "ئءؤرلاىةوزظ", "ذدأإآ"};
+    private static final String[] KB_EN = {"qwertyuiop", "asdfghjkl", "zxcvbnm", "0123456789"};
+
+    /** لوحة حروف تُختار بالأسهم دون لوحة مفاتيح النظام. */
+    private void searchDialog() {
+        final StringBuilder q = new StringBuilder();
+        final boolean[] ar = {true};
+        final android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        box.setPadding(dp(8), dp(8), dp(8), dp(8));
+        final android.widget.TextView shown = new android.widget.TextView(this);
+        shown.setTextSize(22);
+        shown.setGravity(android.view.Gravity.CENTER);
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this).setView(box).create();
+        final Runnable[] build = new Runnable[1];
+        build[0] = () -> {
+            box.removeAllViews();
+            shown.setText(q.length() == 0 ? "اكتب بحثك" : q.toString());
+            box.addView(shown);
+            for (String row : ar[0] ? KB_AR : KB_EN) {
+                android.widget.LinearLayout line = new android.widget.LinearLayout(this);
+                for (char c : row.toCharArray()) line.addView(keyButton(String.valueOf(c), () -> { q.append(c); build[0].run(); }));
+                box.addView(line);
+            }
+            android.widget.LinearLayout last = new android.widget.LinearLayout(this);
+            last.addView(keyButton(ar[0] ? "EN" : "ع", () -> { ar[0] = !ar[0]; build[0].run(); }));
+            last.addView(keyButton("␣", () -> { q.append(' '); build[0].run(); }));
+            last.addView(keyButton("⌫", () -> { if (q.length() > 0) q.deleteCharAt(q.length() - 1); build[0].run(); }));
+            last.addView(keyButton("بحث", () -> {
+                if (q.toString().trim().isEmpty()) return;
+                dlg.dismiss();
+                web.loadUrl("https://m.youtube.com/results?hl=ar&search_query=" + Uri.encode(q.toString().trim()));
+            }));
+            box.addView(last);
+            if (box.getChildCount() > 1) box.getChildAt(1).requestFocus();
+        };
+        build[0].run();
+        dlg.show();
+    }
+
+    private android.widget.Button keyButton(String label, Runnable action) {
+        android.widget.Button b = new android.widget.Button(this);
+        b.setText(label);
+        b.setTextSize(18);
+        b.setAllCaps(false);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setPadding(0, 0, 0, 0);
+        b.setLayoutParams(new android.widget.LinearLayout.LayoutParams(0, dp(48), 1f));
+        b.setOnClickListener(v -> action.run());
+        return b;
+    }
+
+    /** يعرض اسم كل زر يصل من الريموت لمعرفة ما يرسله ريموتك فعلًا. */
+    private void remoteTest() {
+        final android.widget.TextView t = new android.widget.TextView(this);
+        t.setTextSize(18);
+        t.setPadding(dp(16), dp(16), dp(16), dp(16));
+        t.setText("اضغط أي زر في ريموتك.\nرجوع لإغلاق الاختبار.");
+        final java.util.LinkedList<String> last = new java.util.LinkedList<>();
+        new android.app.AlertDialog.Builder(this).setTitle("اختبار الريموت").setView(t)
+                .setOnKeyListener((d, k, ev) -> {
+                    if (k == android.view.KeyEvent.KEYCODE_BACK) return false;
+                    if (ev.getAction() == android.view.KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0) {
+                        last.addFirst(android.view.KeyEvent.keyCodeToString(k) + "  (" + k + ")");
+                        while (last.size() > 8) last.removeLast();
+                        t.setText(android.text.TextUtils.join("\n", last));
+                    }
+                    return true;
+                }).show();
     }
 
     private void toast(String s) {
